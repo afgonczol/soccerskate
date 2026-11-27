@@ -1,6 +1,6 @@
 # Goal Kickflip: Design & Technical Plan
 
-> Status: **draft v0.4** (planning, nothing built yet). "Goal Kickflip" is the
+> Status: **draft v0.5** (planning, nothing built yet). "Goal Kickflip" is the
 > working title. Every number in this doc is a starting guess, to be tuned in
 > playtests.
 
@@ -194,8 +194,9 @@ and ramp shapes easy to read.
 - a **scenery layer** (buildings, props, graffiti, lighting, sky), which is
   purely visual.
 
-New levels can reuse a layout with new scenery, or change the trick
-features too (see open questions).
+All levels share the same field size, goals, and bowl walls, so matches
+stay fair and skills carry over. Levels differ in their trick features and
+scenery.
 
 **Layout**
 
@@ -206,7 +207,8 @@ features too (see open questions).
   Above that, a tall fence (chain-link or clear panels) keeps the ball and
   players in, and the ball bounces off it. The arena is open to the sky, so
   the ceiling (~20 m up, high enough for aerials) is an invisible barrier
-  that flashes briefly when something hits it. Corners are rounded bowl
+  that flashes briefly when something hits it. The fence isn't rideable:
+  the bowl is the skate surface and the coping is the grind line. Corners are rounded bowl
   corners, good for carving lines.
 - **Goals** are set into the end walls at floor level (~14 × 6 m). The wall
   above the goal is still rideable.
@@ -384,9 +386,11 @@ docs/              this file
   Feel and fun can only be judged by playing, so your feedback drives the
   tuning.
 - Optional: GitHub Actions runs the headless tests on every push.
-- ⚠️ **Prerequisite**: this cloud environment's network policy currently
-  blocks downloads from github.com, which is where Godot and netfox are
-  published. I'll request access when we start Phase 0.
+- **Where Godot runs**: on your laptop, connected to this session through
+  Remote Control, so I can run the editor, tests, and the game there. (This
+  cloud environment can't download Godot or netfox from github.com under
+  its current network policy. Allowing github.com later would also let me
+  run headless tests in the cloud.)
 
 ## 16. Roadmap
 
@@ -423,23 +427,22 @@ rather than retrofitted.
 | **Camera chaos during tricks and aerials** | Camera never rolls with the board; tested specifically in Phases 1–2 |
 | **Scope creep** | Phases with exit checks; extras stay in the backlog until the core is fun |
 
-## 18. Open questions (not blocking, each has my recommendation)
+## 18. Resolved questions & placeholders
 
+**Resolved**
 1. **Ball vs. ramps**: the ball rolls over low, rounded features and passes
-   through rails (recommended), or the ball ignores all trick features?
-2. **Dodge on the second jump** (a directional dash/flip like the cars'
-   dodge): not for now (recommended). The kick already covers power hits,
-   and stick + button is already trick selection. Revisit after Phase 3.
-3. **Riding above the coping** (on the fence, like the cars ride walls):
-   no (recommended), so the bowl stays the skate surface and the coping
-   stays a grind line. Or allow it?
-4. **Team colors**: still to pick.
-5. **What changes between levels**: keep the field size, goals, and bowl
-   walls the same everywhere and vary the trick features and scenery
-   (recommended, so it stays fair and muscle memory carries over), or let
-   each level have a completely different layout? Not needed until the
-   second level.
-6. **Character customization**: none / colors / full cosmetics?
+   through rails and other thin features.
+2. **Dodge on the second jump**: no dodge for now. The kick covers power
+   hits, and stick + button is already trick selection. Revisit after
+   Phase 3.
+3. **Riding above the coping**: not allowed. The fence isn't rideable.
+4. **What changes between levels**: same field size, goals, and bowl walls
+   everywhere; levels vary trick features and scenery.
+
+**Placeholders (decide during the art pass, Phase 7)**
+5. **Team colors**: two placeholder colors until the art pass.
+6. **Character customization**: color choices only to start; more
+   cosmetics are a backlog extra.
 
 ## Appendix: starting tuning values
 
