@@ -1,43 +1,54 @@
-# SoccerSkate: Design & Technical Plan
+# Goal Kickflip: Design & Technical Plan
 
-> Status: **draft v0.1** (planning, nothing built yet). Working title.
-> Every number in this doc is a starting guess, to be tuned in playtests.
+> Status: **draft v0.2** (planning, nothing built yet). "Goal Kickflip" is the
+> working title. Every number in this doc is a starting guess, to be tuned in
+> playtests.
 
 ## 1. Pitch
 
-Arcade car-soccer, but you're a skateboarder. Teams try to knock a giant ball
-into the other team's goal in an enclosed arena that is basically a skatepark.
-**Boost comes only from landing tricks.** Boost makes you faster, and speed
-into a ramp means more air, which means bigger tricks and even more boost. The
-skill is knowing when to farm style and when to go after the ball.
+Rocket League, but you're a skateboarder on a rocket-powered board. Teams try
+to knock a giant ball into the other team's goal in an enclosed stadium arena
+that is basically a skatepark. You can jump and fly straight off the ground
+like the cars do, but **boost comes only from landing tricks**, and tricks
+launched off ramps pay far more than tricks off flat ground. Boost makes you
+faster, and speed into a ramp means more air, which means bigger tricks and
+even more boost. The skill is knowing when to farm style and when to go after
+the ball.
 
 ## 2. Decisions so far
 
 | Topic | Decision |
 |---|---|
+| Working title | **Goal Kickflip** |
 | Platform | PC (Windows first; Linux is cheap to add with Godot) |
 | Engine | Godot 4 (latest stable, version pinned in the project), GDScript with static typing |
+| Team size | 1v1, 2v2, **up to 3v3** |
 | Multiplayer | Online with friends (one player hosts), local split-screen, bots. **No** public matchmaking or dedicated servers |
+| Jump & boost | **Rocket League-style**: jump straight from the ground and boost through the air at full strength |
+| Ramp incentive | Tricks from a **flat-ground launch earn much less boost** than tricks launched off a ramp. Boosting off a ramp is fine |
+| Boost tank | **No hard cap.** Linear up to 100, then **logarithmic** (diminishing returns) |
 | Ball interaction | Body hits plus a kick button |
 | Tricks | Arcade combos: flip, grab, and grind buttons with direction variants, plus manuals to link combos |
-| Player contact | Bumps always on; fast/boosted hits cause knockdowns |
+| Player contact | Bumps always on; fast/boosted hits cause **very quick knockdowns** (back up on the spot in ~0.5 s) |
 | Bails | A bad landing **loses the combo's boost only**. You keep riding with no ragdoll or downtime |
+| Visual theme | Futuristic stadium-sport spectacle in the spirit of Rocket League, with our own designs (§11) |
 | Goal | A game to play with friends, not a commercial release (but nothing should rule out Steam later) |
-| Style | Arcade, readable, bright, exaggerated physics |
 
 ## 3. Core loop
 
 ```
-skate → hit a ramp/rail → trick/combo → land clean → +boost
-  ↑                                                     ↓
-  └── bigger air ← faster into ramps ← spend boost ─────┤
-                                                        ↓
-                         spend boost on soccer: chase, shoot, defend, knock down
+skate → launch off a ramp/rail → trick/combo → land clean → +boost
+  ↑                                                           ↓
+  └── bigger air ← faster into ramps ← spend boost ───────────┤
+                                                              ↓
+          spend boost on soccer: fly at the ball, shoot, defend, knock down
 ```
 
 The central tension is that **boost spent on soccer isn't spent on getting
-more boost.** A team that sends someone to farm combos is one player short on
-the ball. That trade-off is the game's strategic layer.
+more boost.** You can always jump off the ground and fly at the ball, but
+doing that earns almost nothing back. Earning boost means going to the ramps,
+and a team that sends someone to farm combos is one player short on the ball.
+That trade-off is the game's strategic layer.
 
 ## 4. Movement & boost
 
@@ -47,8 +58,9 @@ the ball. That trade-off is the game's strategic layer.
   since wheels kill most sideways sliding. Turn radius grows with speed.
 - **Powerslide** (brake + steer): a sharp turn that sheds speed. Essential
   for soccer, because you need to turn around fast to chase the ball.
-- **Boost**: accelerates past cruise speed up to max speed (~20 m/s). A full
-  tank (100) lasts ~3 s. Boost shows as board thrusters and trails.
+- **Boost**: thrusters on the board's tail push it forward, up to max speed
+  (~20 m/s) on the ground. Boost burns ~33 per second, so 100 boost lasts
+  ~3 s.
 
 **Ramps & walls**
 - The board snaps to and follows any rideable surface: ramps, bowl walls,
@@ -56,25 +68,30 @@ the ball. That trade-off is the game's strategic layer.
 - **Ramp assist**: curved transitions lose less speed than real physics
   would, so normal speed gives moderate air and boosted speed gives huge air.
 - Air height scales with launch speed squared, so doubling your speed into a
-  ramp gives about 4x the height. **This is the payoff for boosting.**
+  ramp gives about 4x the height. Ramps give you height **without spending
+  boost in the air**.
 - The arena walls are vert ramps. Ride up, launch straight up off the
   coping, trick, and land back in the ramp.
 
-**Air**
-- **Ollie**: press to pop. Hold to crouch for a higher **charged ollie**.
-- **Boosted ollie** (boost during a charged ollie): spends a chunk of boost
-  for a big launch from flat ground. Deliberately *less efficient than ramps*,
-  so ramps stay the main source of air.
-- **Spin** with the stick in the air (180/360/540…). Light air steering.
-- **Air boost** (recommended, see open questions): weaker thrust along the
-  stick direction. Allows aerial ball hits and recoveries without needing a
-  separate aerial control system.
+**Air (Rocket League-style)**
+- **Jump (ollie)**: pops instantly when pressed (no wind-up, so it's
+  responsive for soccer). Holding it a little longer gives a higher pop.
+  Works anywhere, including flat ground.
+- **Second jump**: one extra pop in the air within ~1.5 s of leaving the
+  ground, like the cars' double jump.
+- **Air boost at full strength**: the thrusters push you where the board's
+  nose points. Jump plus boost from flat ground lets you fly straight at the
+  ball.
+- **Air control**: the stick pitches and yaws you. Holding the air-roll
+  button turns left/right into roll. This is how you aim aerials, and the
+  same rotation scores as spins and body flips (§5).
 - **Landing is forgiving (arcade)**: an auto-align assist rotates the board
   toward the landing surface. A landing is clean if the board is within ~40°
   of the surface, the heading is within ~45° of travel (forward or fakie),
-  and no flip/grab animation is still playing.
+  and no flip/grab animation is still playing. A bad landing instantly
+  rights you on your wheels; you just lose the combo.
 
-## 5. Tricks & combos
+## 5. Tricks, combos & boost
 
 **Trick types (v1)**
 
@@ -82,13 +99,26 @@ the ball. That trade-off is the game's strategic layer.
 |---|---|---|
 | Flip button + direction | 4 flip tricks + 1 neutral (kickflip, heelflip, shove-it, …) | Fixed duration; landing mid-flip = bail |
 | Grab button + direction | 4 grabs + 1 neutral | Hold to keep grabbing for more points |
-| Stick rotation in air | Spins 180/360/540/… | Add to any trick |
+| Air rotation (stick) | **Spins** (yaw 180/360/540/…) and **body flips** (a full pitch rotation: backflip/frontflip) | Counted from your actual rotation, so aerial maneuvers can score too |
 | Grind button near rail/coping | Grinds, with stick choosing variant | Balance meter that gets harder over time |
 | Grind button on flat ground | Manual | Balance meter; **links combos** across landings |
 | Kick touching the ball mid-combo | **Ball Touch** | Big multiplier. Ties soccer into tricks |
 
 Trick names are standard skating vocabulary. Tricks are data files
 (Godot Resources), so adding or tuning one doesn't require code changes.
+
+**Launch type (the ramp incentive)**
+- Every time you leave the ground, the game records how you launched:
+  - **Ramp launch**: you left a ramp, bowl wall, kicker, or spine, or came
+    off a rail/coping. Tricks are worth **full value**. Jumping or boosting
+    off a ramp still counts as a ramp launch.
+  - **Flat launch**: you jumped off flat ground. Tricks in that air segment
+    are worth **~25%** (tunable).
+- A combo that spans several air segments (linked by manuals or grinds)
+  weights each segment by its own launch type. Grinds and manuals always
+  count at full value.
+- Effect: you can always jump and fly straight off the ground to make a play,
+  but the boost economy rewards using the park.
 
 **Combo rules**
 - A combo continues while you're airborne, grinding, or manualing, and ends
@@ -97,13 +127,27 @@ Trick names are standard skating vocabulary. Tricks are data files
 - **Repeat penalty**: the same trick repeated in a combo, or within the last
   few seconds, is worth less each time (×0.75, ×0.5, …). This prevents
   spamming one trick.
-- **Clean landing** turns the combo score into boost on a curve that flattens
-  out: a single trick gives a little, a decent combo about a quarter tank, a
-  huge combo fills it. The tank caps at 100.
+- **Clean landing** turns the combo score into boost. The conversion flattens
+  out for very big scores, because the multiplier makes scores grow very
+  fast: a single trick gives a little, a decent combo about a quarter tank, a
+  huge combo a full tank or more.
 - **Bail** (bad landing or failed balance meter): combo lost, no boost. You
   keep rolling.
 - **Style goal**: scoring off a Ball Touch mid-combo gets a banner and a
   boost bonus. This is pure flair and the goal still counts as 1.
+
+**Boost tank: no hard cap, diminishing returns above 100**
+- Up to 100, boost is gained 1:1.
+- Above 100, gains are **logarithmic**: each extra point earned is worth less
+  the more you already have. Formula, with "earned" being the total you would
+  have without the curve:
+  `boost = 100 + 50 × ln(1 + (earned − 100) / 50)`
+- Example: sitting at 100 and earning 100 more puts you at ~155. Another 100
+  gets you to ~180, another 100 to ~197.
+- Spending is always linear (~33 per second), so overcharge simply means more
+  seconds of boost.
+- HUD: the meter fills to 100, then shows overcharge as a glowing second
+  layer with the exact number.
 
 ## 6. Ball & soccer
 
@@ -115,7 +159,8 @@ Trick names are standard skating vocabulary. Tricks are data files
   online rollback needs to rewind and re-simulate it (see §12).
 - **Body hits**: contact pushes the ball based on relative speed plus an
   extra "hit punch" aimed from the skater's center toward the ball's center,
-  so hits feel predictable. Faster or boosted means harder.
+  so hits feel predictable. Faster or boosted means harder. Aerial hits work
+  the same way.
 - **Kick** (dedicated button): short, generous reach in front of the skater
   and a ~0.5 s cooldown. Aim follows the stick, or your heading if the stick
   is neutral, with built-in lift. Power scales with your speed. Works in the
@@ -126,11 +171,12 @@ Trick names are standard skating vocabulary. Tricks are data files
 
 - **Bumps**: skaters collide and push each other based on relative speed.
 - **Knockdown**: hitting someone above a speed threshold (roughly
-  boosting near max speed) knocks them off their board. They ragdoll for
-  ~2 s, then get back up on the spot, with ~1.5 s of knockdown immunity.
-  The victim's in-progress combo is lost; the boost already in their tank
-  stays.
-- The ragdoll is **visual only**. While knocked down, the player doesn't
+  boosting near max speed) knocks them off their board. They tumble in the
+  direction of the hit and **get back up on the spot in ~0.5 s** (tunable,
+  1 s at most), followed by ~1 s of knockdown immunity.
+- The downtime is tiny on purpose. The real cost is **lost momentum** (you
+  get up slow) and the **lost combo**. The boost already in your tank stays.
+- The tumble is **visual only**. While knocked down, the player doesn't
   affect the ball. This keeps it simple and fair online.
 
 ## 8. Arena (v1: one arena, sized for 3v3)
@@ -139,8 +185,9 @@ Trick names are standard skating vocabulary. Tricks are data files
   better trick features.
 - **Perimeter = bowl walls**: a curved transition into a short vert section,
   ~6 m tall, with grindable **coping** along the lip. Above that, transparent
-  barrier walls and a ceiling keep everything in, and the ball bounces off
-  them. Corners are rounded bowl corners, good for carving lines.
+  barrier walls and a ceiling (~20 m up, high enough for aerials) keep
+  everything in, and the ball bounces off them. Corners are rounded bowl
+  corners, good for carving lines.
 - **Goals** are set into the end walls at floor level (~14 × 6 m). The wall
   above the goal is still rideable.
 - **Sideline trick zones**: kickers, ledges, rails, and a spine near
@@ -151,6 +198,7 @@ Trick names are standard skating vocabulary. Tricks are data files
   and skaters.
 - **Rails and thin features are skater-only collision**, so the ball passes
   through instead of making weird bounces.
+- Every surface is tagged **ramp** or **flat** for the launch-type rule (§5).
 - Built as modular greybox pieces first, with rails as editable curves
   (Path3D), so layouts are fast to iterate.
 
@@ -159,20 +207,22 @@ Trick names are standard skating vocabulary. Tricks are data files
 - 1v1, 2v2, 3v3 (arena tuned for 3v3). Bots can fill any slot.
 - 5-minute matches, golden-goal overtime.
 - Kickoff: countdown, symmetric spawn positions, everyone starts with 33 boost.
-- Goal → ~3 s celebration → kickoff. (Goal replays are a later extra.)
-- HUD: score, clock, boost meter, combo display (trick list, score, multiplier),
-  landed/bailed feedback.
+- Goal → ~3 s celebration (goal explosion) → kickoff. (Goal replays are a later extra.)
+- HUD: score, clock, boost meter with overcharge, combo display (trick list,
+  score, multiplier, ramp/flat launch indicator), landed/bailed feedback.
 - **Later modes**: Freeskate (no ball, trick practice), Trick Attack (score
-  contest), Training (ball drills).
+  contest), Training (ball and aerial drills).
 
 ## 10. Controls (first draft, all rebindable)
 
 | Action | Controller (Xbox layout) | Keyboard + mouse |
 |---|---|---|
-| Steer / trick direction / spin | Left stick | WASD |
+| Steer / trick direction | Left stick | WASD |
+| Air pitch & yaw (aim, spins, body flips) | Left stick (in the air) | WASD (in the air) |
 | Push / accelerate | RT | W |
 | Brake / powerslide | LT | S (+ A/D) |
-| Ollie (hold = charge) | A | Space |
+| Air roll (hold, in the air) | LT | Left Ctrl |
+| Jump / ollie (tap again in the air = second jump) | A | Space |
 | Flip trick | X | Q |
 | Grab trick | Y | E |
 | Grind / manual | B | F |
@@ -185,21 +235,26 @@ playtests. A fallback is an "auto-grind" assist option.
 
 ## 11. Camera, art, audio
 
-- **Camera**: third-person chase that **stays upright** during flips and
-  spins (it never rolls with the board). Ball-cam toggle. FOV widens at high
-  speed so speed reads on screen.
-- **Art direction**: stylized, bright, chunky characters, flat- or
-  cel-shaded low-poly. Our own name, palette, and team colors, with no
-  borrowed look or assets from existing games.
+- **Camera**: third-person chase that **stays level with the horizon**
+  during flips, spins, and aerials (it never rolls with the board). Ball-cam
+  toggle. FOV widens at high speed so speed reads on screen.
+- **Visual theme: futuristic stadium sport, in the spirit of Rocket
+  League.** A glossy, neon-lit arena inside a big stadium with a crowd,
+  light-up goals and field lines, big goal explosions, and bright
+  team-colored boost trails from rocket-powered boards. Stylized, chunky
+  characters.
+- **Our own identity**: arena designs, team colors, characters, logos,
+  effects, and assets are all original. We match the vibe without copying
+  anything.
 - **Tricks are mostly procedural**: board rotations driven by curves, plus a
   few key character poses. This keeps animation cost low and is a good fit
   for networking (§12).
-- **Big readable VFX**: boost trails in team color, trick name popups,
-  landing bursts that scale with the boost earned, knockdown impacts.
+- **Big readable VFX**: boost trails, trick name popups, landing bursts that
+  scale with the boost earned, an overcharge glow, knockdown impacts.
 - **Asset path**: greybox (capsules and boxes) → free CC0 packs (e.g. Kenney,
   Quaternius) → custom art only if we want it.
-- Audio comes later: wheel roll by surface, pop/flip/grind sounds, crowd,
-  music.
+- Audio comes later: wheel roll by surface, pop/flip/grind sounds, boost
+  thrusters, stadium crowd, music.
 
 ## 12. Technical architecture
 
@@ -210,14 +265,14 @@ playtests. A fallback is an "auto-grind" assist option.
   combos, boost, ball, contact, and match rules. It never depends on frame
   rate or animations. It must be **re-runnable** for any past tick, which is
   required for online rollback.
-- **Presentation** covers models, animation, ragdolls, VFX, audio, camera,
+- **Presentation** covers models, animation, tumbles, VFX, audio, camera,
   and HUD. It reads simulation state and interpolates between ticks.
 
 **One input type for everything.** A `PlayerInput` struct (steer, push,
-brake, ollie, flip, grab, grind, kick, boost) can come from a local device,
-the network, a bot brain, or a replay file. The simulation doesn't know or
-care which, so split-screen, online, bots, and replays all use the same code
-path.
+brake, air roll, jump, flip, grab, grind, kick, boost) can come from a local
+device, the network, a bot brain, or a replay file. The simulation doesn't
+know or care which, so split-screen, online, bots, and replays all use the
+same code path.
 
 **Data-driven tuning.** Trick definitions and a `SkaterTuning` resource hold
 the numbers, and an in-game debug panel edits them live while playing. Most
@@ -235,9 +290,9 @@ project.godot
 addons/            netfox, (later) godotsteam, test framework
 src/
   core/            tick loop, PlayerInput, match state & rules
-  skater/          motor, trick system, combo/boost, tuning
+  skater/          motor, air control, trick system, combo/boost, tuning
   ball/            ball physics & hit/kick resolution
-  arena/           modular pieces, rails (Path3D), arena scenes
+  arena/           modular pieces, rails (Path3D), surface tags, arena scenes
   net/             lobby, session, transport (ENet → Steam)
   ai/              bot brains
   presentation/    skater visuals, VFX, camera, audio
@@ -262,7 +317,8 @@ docs/              this file
   - Clients **predict their own skater and the ball**, so your touches feel
     instant. When the host's state disagrees, they rewind and re-simulate.
   - Remote skaters are predicted by repeating their last input, with visual
-    smoothing to hide corrections.
+    smoothing to hide corrections. Aerials are the hardest case, so they
+    get specific lag testing.
 - This is why the ball uses custom physics: Godot's built-in rigid bodies
   can't easily be rewound and re-simulated.
 - **The host decides discrete events**: goals, knockdowns, and boost awards.
@@ -281,18 +337,20 @@ docs/              this file
   code in the simulation.
 - **Behavior**: positional roles (attack / support / defend) with rotation;
   chase, shoot, clear, shadow-defend; go farm a wall combo when low on boost
-  and not needed on the ball.
-- **Difficulty** comes from reaction delay, aim error, trick risk-taking, and
-  boost discipline.
+  and not needed on the ball. Aerials come in later difficulty levels.
+- **Difficulty** comes from reaction delay, aim error, aerial ability,
+  trick risk-taking, and boost discipline.
 - A dumb ball-chaser bot comes early (Phase 3) just for testing.
 
 ## 15. How we'll work & test
 
 - **I build** in this cloud environment: code, scenes, and data. I can run
   Godot headless here for:
-  - unit tests (combo scoring, landing rules, repeat penalties);
+  - unit tests (combo scoring, launch-type weighting, overcharge curve,
+    landing rules, repeat penalties);
   - **simulation tests**, e.g. "ride up the wall at cruise speed vs boosted,
-    assert boosted air time is ~2x" or "kick at angle X, ball lands in zone Y";
+    assert boosted air time is ~2x", "the same trick scores 4x the points
+    off a ramp as off a flat launch", or "kick at angle X, ball lands in zone Y";
   - **two-instance network tests**: host + client headless, scripted inputs,
     checking that the simulation stays in sync under simulated lag.
 - **You playtest** on your PC by pulling the branch and opening it in Godot.
@@ -310,13 +368,13 @@ Each phase ends with something playable and an exit check.
 | Phase | Scope | Exit check |
 |---|---|---|
 | **0. Foundation** (S) | Godot project, folders, addons, input map, fixed-tick loop, greybox arena v0, live tuning panel, test framework | Project opens; a capsule moves on the tick loop; tests run headless |
-| **1. Skate feel** (L) | Skater motor (push, carve, powerslide, ollie, charged ollie), ramps & bowl walls, boost, camera. Simulation written inside netfox's rollback loop **from day one** + a two-instance sync spike | Skating is fun with nothing else in the game; boosting up a wall gives clearly bigger air; the sync spike holds at 100 ms simulated lag |
-| **2. Tricks & boost loop** (L) | Flips, grabs, spins, grinds, manuals, combos, landing/bail, boost awards, repeat penalty, combo HUD, procedural trick visuals | The trick → boost → bigger trick loop feels rewarding, and you can't farm infinitely |
-| **3. Soccer** (M) | Ball, body hits, kick, goals, kickoff, match clock, bumps & knockdowns, ball cam, **local split-screen 1v1**, dumb test bot | A local 1v1 match is fun |
+| **1. Skate feel** (L) | Skater motor (push, carve, powerslide), ramps & bowl walls, jump + second jump, ground & air boost, air control, camera. Simulation written inside netfox's rollback loop **from day one** + a two-instance sync spike | Skating and flying are fun with nothing else in the game; boosting up a wall gives clearly bigger air; the sync spike holds at 100 ms simulated lag |
+| **2. Tricks & boost loop** (L) | Flips, grabs, spins, body flips, grinds, manuals, combos, landing/bail, launch-type weighting, boost awards with overcharge curve, repeat penalty, combo HUD, procedural trick visuals | The trick → boost → bigger trick loop feels rewarding; ramps clearly beat flat-ground farming; overcharge feels worth having |
+| **3. Soccer** (M) | Ball, body hits, aerial hits, kick, goals, kickoff, match clock, bumps & knockdowns, ball cam, **local split-screen 1v1**, dumb test bot | A local 1v1 match is fun |
 | **4. Online** (L) | Host/join by IP, lobby & team select, prediction/rollback tuning, host-decided events, network debug overlay | 3v3 with friends over the internet feels fair at normal pings |
 | **5. Bots** (M) | Real bot AI, difficulty levels, fill empty slots | Bots are fun opponents and passable teammates |
 | **6. Steam & friend UX** (M) | GodotSteam lobbies/invites/relay, menus, settings, rebinding | Friends can join with one click, no port forwarding |
-| **7. Look & feel** (L, ongoing) | Characters, animation, VFX, audio, arena art, celebrations | It looks and sounds like a game |
+| **7. Look & feel** (L, ongoing) | Stadium and arena art, characters, animation, VFX, goal explosions, audio | It looks and sounds like a game |
 | **8. Extras** (backlog) | More arenas, replays, cosmetics, Freeskate/Trick Attack/Training modes, local players in online matches | — |
 
 S/M/L are relative sizes, not time estimates. Online comes after soccer,
@@ -328,26 +386,28 @@ rather than retrofitted.
 | Risk | Mitigation |
 |---|---|
 | **Skate feel isn't fun.** This is the make-or-break | All of Phase 1 is feel; live tuning panel; you playtest early and often |
-| **Ball netcode feels laggy or unfair** | Custom rewindable ball, rollback from day one, sync spike in Phase 1, latency simulation |
-| **Trick farming beats soccer, or tricks don't matter** | Boost cap, flattening reward curve, repeat penalty, trick zones near the action, Ball Touch bonus; measure boost earned per minute and time near the ball in playtests |
+| **Flying off the ground makes ramps pointless** | Flat-launch penalty (tunable), ramps give height without spending boost; track ramp vs flat launches in playtests |
+| **Ball netcode feels laggy or unfair** | Custom rewindable ball, rollback from day one, sync spike in Phase 1, latency simulation, specific aerial lag tests |
+| **Trick farming beats soccer, or tricks don't matter** | Logarithmic overcharge, flattening combo conversion, repeat penalty, trick zones near the action, Ball Touch bonus; measure boost earned per minute and time near the ball |
+| **Air control and trick directions share the stick** | Standard arcade-skate convention; playtest; options like damping rotation while a flip/grab plays |
 | **Small skater vs. big ball makes hits inconsistent** | Big ball, generous kick reach, predictable "hit punch" direction |
 | **Too many buttons** | Playtest controls early; assist options (auto-grind); simplify if needed |
-| **Knockdowns feel unfair online** | Host decides with lag tolerance; conservative threshold; immunity window |
-| **Camera chaos during tricks** | Camera never rolls with the board; tested specifically in Phase 1–2 |
+| **Knockdowns feel unfair online** | Host decides with lag tolerance; conservative threshold; very short downtime; immunity window |
+| **Camera chaos during tricks and aerials** | Camera never rolls with the board; tested specifically in Phases 1–2 |
 | **Scope creep** | Phases with exit checks; extras stay in the backlog until the core is fun |
 
 ## 18. Open questions (not blocking, each has my recommendation)
 
-1. **Max team size**: up to 3v3 (recommended), or 4v4 too?
-2. **Air boost**: yes but weaker (recommended), or ground-only boost?
-3. **Boosted ollie on flat ground**: keep but less efficient than ramps
-   (recommended), or ramps only?
-4. **Ball vs. ramps**: the ball rolls over low, rounded features and passes
+1. **Ball vs. ramps**: the ball rolls over low, rounded features and passes
    through rails (recommended), or the ball ignores all trick features?
-5. **Knockdown recovery**: get up on the spot after ~2 s (recommended), or
-   respawn in your own half?
-6. **Name, theme, and setting** of the arena and characters.
-7. **Character customization**: none / colors / full cosmetics?
+2. **Dodge on the second jump** (a directional dash/flip like the cars'
+   dodge): not for now (recommended). The kick already covers power hits,
+   and stick + button is already trick selection. Revisit after Phase 3.
+3. **Riding above the coping** (on the glass walls and ceiling, like the
+   cars do): no (recommended), so the bowl stays the skate surface and the
+   coping stays a grind line. Or allow it?
+4. **Team colors and arena setting** (where the stadium is, its look).
+5. **Character customization**: none / colors / full cosmetics?
 
 ## Appendix: starting tuning values
 
@@ -355,17 +415,20 @@ rather than retrofitted.
 |---|---|---|
 | Sim tick | 60 Hz | fixed |
 | Cruise (push) speed | ~10 m/s | |
-| Max (boost) speed | ~20 m/s | |
-| Knockdown threshold | ~17 m/s closing speed | roughly "boosting" |
-| Boost tank / drain | 100 / ~33 per s | ~3 s of full boost |
+| Max ground (boost) speed | ~20 m/s | |
+| Boost drain | ~33 per s | ~3 s per 100 |
+| Boost overcharge curve | `100 + 50 × ln(1 + (earned − 100)/50)` | linear below 100 |
+| Flat-launch trick value | ~25% | ramp launch = 100% |
 | Kickoff boost | 33 | |
+| Jump | instant pop, hold up to ~0.2 s for higher | |
+| Second jump window | ~1.5 s after leaving the ground | |
 | Skater gravity | ~15 m/s² | higher than real for snappy arcade feel |
 | Ball gravity | ~0.6× skater | floaty |
 | Ball diameter | ~2 m | |
 | Ball max speed | ~30 m/s | |
-| Ollie / charged ollie | ~1.2 m / ~2 m | |
-| Bowl wall height | ~6 m | with vert section + coping |
+| Bowl wall height / ceiling | ~6 m / ~20 m | wall has vert section + coping |
 | Clean landing tolerance | ~40° board tilt, ~45° heading | forgiving |
 | Kick cooldown | ~0.5 s | |
-| Knockdown ragdoll / immunity | ~2 s / ~1.5 s | |
+| Knockdown threshold | ~17 m/s closing speed | roughly "boosting" |
+| Knockdown get-up / immunity | ~0.5 s / ~1 s | get-up ≤ 1 s |
 | Match length | 5 min | golden-goal overtime |
