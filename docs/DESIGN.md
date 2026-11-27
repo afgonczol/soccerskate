@@ -1,6 +1,6 @@
 # Goal Kickflip: Design & Technical Plan
 
-> Status: **draft v0.3** (planning, nothing built yet). "Goal Kickflip" is the
+> Status: **draft v0.4** (planning, nothing built yet). "Goal Kickflip" is the
 > working title. Every number in this doc is a starting guess, to be tuned in
 > playtests.
 
@@ -32,6 +32,7 @@ the ball.
 | Player contact | Bumps always on; fast/boosted hits cause **very quick knockdowns** (back up on the spot in ~0.5 s) |
 | Bails | A bad landing **loses the combo's boost only**. You keep riding with no ragdoll or downtime |
 | Visual theme | **Rocket League meets skatepark**: outdoor, concrete, graffiti, with the arcade-sport energy of Rocket League and our own designs (§11) |
+| First level | **Urban lot at noon**. More levels (locations) come later |
 | Goal | A game to play with friends, not a commercial release (but nothing should rule out Steam later) |
 
 ## 3. Core loop
@@ -179,7 +180,24 @@ Trick names are standard skating vocabulary. Tricks are data files
 - The tumble is **visual only**. While knocked down, the player doesn't
   affect the ball. This keeps it simple and fair online.
 
-## 8. Arena (v1: one arena, sized for 3v3)
+## 8. Arena (v1: Urban Lot, sized for 3v3)
+
+**First level: Urban Lot at noon.** A concrete skatepark built into a lot
+between city buildings: brick and glass walls around it, fire escapes,
+rooftop spectators, billboards, and graffiti everywhere. Noon light means
+bright, even lighting with short shadows, which keeps the ball, players,
+and ramp shapes easy to read.
+
+**Built for more levels.** Each level is split into two layers:
+- a **gameplay layout** (floor, bowl walls, goals, trick features, surface
+  tags), which affects play;
+- a **scenery layer** (buildings, props, graffiti, lighting, sky), which is
+  purely visual.
+
+New levels can reuse a layout with new scenery, or change the trick
+features too (see open questions).
+
+**Layout**
 
 - **Floor** ~60 × 84 m (to tune). Mirror-symmetric so neither team has
   better trick features.
@@ -384,7 +402,7 @@ Each phase ends with something playable and an exit check.
 | **5. Bots** (M) | Real bot AI, difficulty levels, fill empty slots | Bots are fun opponents and passable teammates |
 | **6. Steam & friend UX** (M) | GodotSteam lobbies/invites/relay, menus, settings, rebinding | Friends can join with one click, no port forwarding |
 | **7. Look & feel** (L, ongoing) | Skatepark arena art and graffiti, characters, animation, VFX, goal explosions, audio | It looks and sounds like a game |
-| **8. Extras** (backlog) | More arenas, replays, cosmetics, Freeskate/Trick Attack/Training modes, local players in online matches | — |
+| **8. Extras** (backlog) | More levels (new locations), replays, cosmetics, Freeskate/Trick Attack/Training modes, local players in online matches | — |
 
 S/M/L are relative sizes, not time estimates. Online comes after soccer,
 but the architecture is built for it from Phase 1, so it gets wired in
@@ -415,12 +433,13 @@ rather than retrofitted.
 3. **Riding above the coping** (on the fence, like the cars ride walls):
    no (recommended), so the bowl stays the skate surface and the coping
    stays a grind line. Or allow it?
-4. **Team colors, location, and time of day**: outdoors, concrete, and
-   graffiti are decided. Still to pick: where the park is (e.g. an urban lot
-   between buildings, under a freeway overpass, a rooftop, a beachfront) and
-   when (e.g. golden-hour sunset). Different locations could become
-   different arenas later.
-5. **Character customization**: none / colors / full cosmetics?
+4. **Team colors**: still to pick.
+5. **What changes between levels**: keep the field size, goals, and bowl
+   walls the same everywhere and vary the trick features and scenery
+   (recommended, so it stays fair and muscle memory carries over), or let
+   each level have a completely different layout? Not needed until the
+   second level.
+6. **Character customization**: none / colors / full cosmetics?
 
 ## Appendix: starting tuning values
 
