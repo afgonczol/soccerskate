@@ -1,14 +1,14 @@
 # Goal Kickflip: Design & Technical Plan
 
-> Status: **draft v0.2** (planning, nothing built yet). "Goal Kickflip" is the
+> Status: **draft v0.3** (planning, nothing built yet). "Goal Kickflip" is the
 > working title. Every number in this doc is a starting guess, to be tuned in
 > playtests.
 
 ## 1. Pitch
 
 Rocket League, but you're a skateboarder on a rocket-powered board. Teams try
-to knock a giant ball into the other team's goal in an enclosed stadium arena
-that is basically a skatepark. You can jump and fly straight off the ground
+to knock a giant ball into the other team's goal in an outdoor concrete
+skatepark built like a soccer arena. You can jump and fly straight off the ground
 like the cars do, but **boost comes only from landing tricks**, and tricks
 launched off ramps pay far more than tricks off flat ground. Boost makes you
 faster, and speed into a ramp means more air, which means bigger tricks and
@@ -31,7 +31,7 @@ the ball.
 | Tricks | Arcade combos: flip, grab, and grind buttons with direction variants, plus manuals to link combos |
 | Player contact | Bumps always on; fast/boosted hits cause **very quick knockdowns** (back up on the spot in ~0.5 s) |
 | Bails | A bad landing **loses the combo's boost only**. You keep riding with no ragdoll or downtime |
-| Visual theme | Futuristic stadium-sport spectacle in the spirit of Rocket League, with our own designs (§11) |
+| Visual theme | **Rocket League meets skatepark**: outdoor, concrete, graffiti, with the arcade-sport energy of Rocket League and our own designs (§11) |
 | Goal | A game to play with friends, not a commercial release (but nothing should rule out Steam later) |
 
 ## 3. Core loop
@@ -183,10 +183,12 @@ Trick names are standard skating vocabulary. Tricks are data files
 
 - **Floor** ~60 × 84 m (to tune). Mirror-symmetric so neither team has
   better trick features.
-- **Perimeter = bowl walls**: a curved transition into a short vert section,
-  ~6 m tall, with grindable **coping** along the lip. Above that, transparent
-  barrier walls and a ceiling (~20 m up, high enough for aerials) keep
-  everything in, and the ball bounces off them. Corners are rounded bowl
+- **Perimeter = concrete bowl walls**: a curved transition into a short
+  vert section, ~6 m tall, with grindable metal **coping** along the lip.
+  Above that, a tall fence (chain-link or clear panels) keeps the ball and
+  players in, and the ball bounces off it. The arena is open to the sky, so
+  the ceiling (~20 m up, high enough for aerials) is an invisible barrier
+  that flashes briefly when something hits it. Corners are rounded bowl
   corners, good for carving lines.
 - **Goals** are set into the end walls at floor level (~14 × 6 m). The wall
   above the goal is still rideable.
@@ -238,11 +240,18 @@ playtests. A fallback is an "auto-grind" assist option.
 - **Camera**: third-person chase that **stays level with the horizon**
   during flips, spins, and aerials (it never rolls with the board). Ball-cam
   toggle. FOV widens at high speed so speed reads on screen.
-- **Visual theme: futuristic stadium sport, in the spirit of Rocket
-  League.** A glossy, neon-lit arena inside a big stadium with a crowd,
-  light-up goals and field lines, big goal explosions, and bright
-  team-colored boost trails from rocket-powered boards. Stylized, chunky
-  characters.
+- **Visual theme: Rocket League meets skatepark.** An **outdoor concrete
+  skatepark** under open sky: smooth bowls, worn concrete, metal coping and
+  rails, chain-link fences, and **graffiti** on the walls and ramps. On top
+  of that, the arcade-sport energy of Rocket League: bright team colors,
+  painted field lines and goal boxes on the concrete, glowing goals, big
+  goal explosions, and team-colored boost trails from rocket-powered boards.
+  Stylized, chunky characters. Spectators can watch from bleachers and
+  rooftops around the park.
+- **Graffiti as a team-color system**: each team's half carries tags and
+  murals in its color, so you can tell at a glance which end you're facing.
+  Idea to try: goal explosions spray team-colored paint splats across the
+  concrete that fade over the next few seconds.
 - **Our own identity**: arena designs, team colors, characters, logos,
   effects, and assets are all original. We match the vibe without copying
   anything.
@@ -254,7 +263,7 @@ playtests. A fallback is an "auto-grind" assist option.
 - **Asset path**: greybox (capsules and boxes) → free CC0 packs (e.g. Kenney,
   Quaternius) → custom art only if we want it.
 - Audio comes later: wheel roll by surface, pop/flip/grind sounds, boost
-  thrusters, stadium crowd, music.
+  thrusters, crowd, outdoor city ambience, music.
 
 ## 12. Technical architecture
 
@@ -374,7 +383,7 @@ Each phase ends with something playable and an exit check.
 | **4. Online** (L) | Host/join by IP, lobby & team select, prediction/rollback tuning, host-decided events, network debug overlay | 3v3 with friends over the internet feels fair at normal pings |
 | **5. Bots** (M) | Real bot AI, difficulty levels, fill empty slots | Bots are fun opponents and passable teammates |
 | **6. Steam & friend UX** (M) | GodotSteam lobbies/invites/relay, menus, settings, rebinding | Friends can join with one click, no port forwarding |
-| **7. Look & feel** (L, ongoing) | Stadium and arena art, characters, animation, VFX, goal explosions, audio | It looks and sounds like a game |
+| **7. Look & feel** (L, ongoing) | Skatepark arena art and graffiti, characters, animation, VFX, goal explosions, audio | It looks and sounds like a game |
 | **8. Extras** (backlog) | More arenas, replays, cosmetics, Freeskate/Trick Attack/Training modes, local players in online matches | — |
 
 S/M/L are relative sizes, not time estimates. Online comes after soccer,
@@ -403,10 +412,14 @@ rather than retrofitted.
 2. **Dodge on the second jump** (a directional dash/flip like the cars'
    dodge): not for now (recommended). The kick already covers power hits,
    and stick + button is already trick selection. Revisit after Phase 3.
-3. **Riding above the coping** (on the glass walls and ceiling, like the
-   cars do): no (recommended), so the bowl stays the skate surface and the
-   coping stays a grind line. Or allow it?
-4. **Team colors and arena setting** (where the stadium is, its look).
+3. **Riding above the coping** (on the fence, like the cars ride walls):
+   no (recommended), so the bowl stays the skate surface and the coping
+   stays a grind line. Or allow it?
+4. **Team colors, location, and time of day**: outdoors, concrete, and
+   graffiti are decided. Still to pick: where the park is (e.g. an urban lot
+   between buildings, under a freeway overpass, a rooftop, a beachfront) and
+   when (e.g. golden-hour sunset). Different locations could become
+   different arenas later.
 5. **Character customization**: none / colors / full cosmetics?
 
 ## Appendix: starting tuning values
