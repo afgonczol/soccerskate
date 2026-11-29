@@ -78,7 +78,7 @@ static func _ground(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> 
 
 	# Carve, sharper when powersliding. Rotating the board rotates the
 	# direction of travel with it, forward or fakie.
-	var sliding := inp.brake > 0.3 and absf(inp.steer.x) > 0.3 and abs_speed > 2.0 and not s.is_manualing()
+	var sliding := inp.brake > 0.3 and absf(inp.steer.x) > 0.3 and abs_speed > 4.0 and not s.is_manualing()
 	var turn_rate := lerpf(t.turn_rate_slow, t.turn_rate_fast, clampf(abs_speed / t.max_ground_speed, 0.0, 1.0))
 	if sliding:
 		turn_rate *= t.powerslide_turn_mult
@@ -88,9 +88,9 @@ static func _ground(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> 
 	# and turns the board toward the fall line on a sideways slope.
 	var g_t := _tangent(Vector3.DOWN * t.slope_gravity, n)
 	speed += g_t.dot(s.nose()) * dt
-	if abs_speed > 0.5:
+	if abs_speed > 1.0:
 		var lateral := g_t.dot(s.global_basis.x)
-		yaw -= signf(speed) * t.slope_turn * lateral / maxf(abs_speed, 2.0) * dt
+		yaw -= signf(speed) * t.slope_turn * lateral / maxf(abs_speed, 4.0) * dt
 	if yaw != 0.0:
 		s.global_basis = (Basis(n, yaw) * s.global_basis).orthonormalized()
 
@@ -460,7 +460,7 @@ static func leave_rail(s: Skater, t: SkaterTuning, jumped: bool, bailed: bool) -
 		s.velocity += Vector3.UP * t.jump_speed + side * t.grind_exit_push
 		s.jump_hold_left = t.jump_hold_time
 	elif bailed:
-		s.velocity += side * 1.5
+		s.velocity += side * 3.0
 	TrickSystem.on_rail_exit(s, t, bailed)
 
 

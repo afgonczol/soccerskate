@@ -16,8 +16,9 @@ extends Node
 @export var body: Node3D
 ## Time for half of a correction to disappear (s).
 @export var half_life: float = 0.08
-## Bigger jumps are teleports (kickoff resets), shown immediately.
-@export var max_correction: float = 4.0
+## Bigger jumps are teleports (kickoff resets), shown immediately. Ordinary
+## corrections at full speed stay well under this (DESIGN §13).
+@export var max_correction: float = 8.0
 
 ## Current offset from the simulated position (m). Read by the net overlay.
 var offset: Vector3 = Vector3.ZERO

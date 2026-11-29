@@ -73,7 +73,7 @@ func test_losing_balance_on_a_rail_bails() -> void:
 	_last_rail = _add_rail()
 	s.reset_to(Transform3D(Basis.IDENTITY, Vector3(0.4, 0.02, 24)))
 	world.settle(s)
-	s.velocity = s.nose() * 6.0
+	s.velocity = s.nose() * 9.0
 	s.input.set_values(Vector2.ZERO, 0.0, 0.0, GRIND)
 	world.step_until(func() -> bool: return s.is_grinding(), 60)
 	# Push the wrong way.

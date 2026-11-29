@@ -1,12 +1,14 @@
 # Goal Kickflip: Design & Technical Plan
 
-> Status: **draft v0.11** (Phases 0–4 built: project, tick loop, greybox
+> Status: **draft v0.12** (Phases 0–4 built: project, tick loop, greybox
 > arena, tuning panel, tests; skate feel, ramps, air control, netcode sync
 > spike; tricks, grinds, manuals, combos and the boost loop; ball, goals,
 > kick, bumps and knockdowns, match rules, split-screen 1v1 and a test bot;
 > online play by IP with a lobby, host-confirmed goals and a network
-> overlay. A first look pass from Phase 7 came early: §8, §11). "Goal Kickflip" is the working title. Every number in this doc is a starting guess, to be tuned in
-> playtests.
+> overlay. A first look pass from Phase 7 came early: §8, §11. After
+> playtest 2 the world was rescaled to Rocket League × 2: §6 "Scale").
+> "Goal Kickflip" is the working title. Every number in this doc is a
+> starting guess, to be tuned in playtests.
 
 ## 1. Pitch
 
@@ -29,6 +31,7 @@ the ball.
 | Team size | 1v1, 2v2, **up to 3v3** |
 | Multiplayer | Online with friends (one player hosts), local split-screen, bots. **No** public matchmaking or dedicated servers |
 | Jump & boost | **Rocket League-style**: jump straight from the ground and boost through the air at full strength |
+| Scale | **Rocket League × 2** with the skater as the car: RL's ball, field, goals, speeds, gravity and jumps, with every length doubled, around a normal-sized rider (§6) |
 | Ramp incentive | Tricks from a **flat-ground launch earn much less boost** than tricks launched off a ramp. Boosting off a ramp is fine |
 | Boost tank | **No hard cap.** Linear up to 100, then **logarithmic** (diminishing returns) |
 | Ball interaction | Body hits, a **board whack** on the second jump (RL-style dodge with the board), and a kick button |
@@ -58,13 +61,13 @@ That trade-off is the game's strategic layer.
 ## 4. Movement & boost
 
 **Ground**
-- **Push** (hold accelerate) up to cruise speed (~14 m/s, about a Rocket League car without boost). Coasting slowly bleeds speed.
+- **Push** (hold accelerate) up to cruise speed (~28 m/s: a Rocket League car without boost, at our 2× scale). Coasting slowly bleeds speed.
 - **Carve** by steering. The board heading turns and velocity follows it,
   since wheels kill most sideways sliding. Turn radius grows with speed.
 - **Powerslide** (brake + steer): a sharp turn that sheds speed. Essential
   for soccer, because you need to turn around fast to chase the ball.
 - **Boost**: thrusters on the board's tail push it forward, up to max speed
-  (~28 m/s) on the ground. Boost burns ~33 per second, so 100 boost lasts
+  (~56 m/s) on the ground. Boost burns ~33 per second, so 100 boost lasts
   ~3 s.
 
 **Ramps & walls**
@@ -72,11 +75,13 @@ That trade-off is the game's strategic layer.
   quarter pipes.
 - **Ramp assist**: curved transitions lose less speed than real physics
   would, so normal speed gives moderate air and boosted speed gives huge air.
-  *Built as:* gravity along rideable surfaces is ~6 m/s² instead of the
-  15 m/s² in the air, and velocity is rotated onto each new surface angle
+  *Built as:* gravity along rideable surfaces is ~12 m/s² instead of the
+  13 m/s² in the air, and velocity is rotated onto each new surface angle
   rather than projected, so curves themselves cost no speed. At cruise speed
-  you clear the 6 m coping by about 4 m; with a boosted approach, by about
-  23 m (holding boost all the way up the wall reaches the ceiling).
+  you clear the 16 m coping by about 13 m (3.25 s of air); a boosted
+  approach reaches the ceiling, as it does in Rocket League. An extra
+  "stick" grip keeps the board on humps and lips up to the same speeds as
+  before the rescale.
 - **Launching**: you leave a surface when it runs out (a kicker lip, the
   coping) or curves away faster than gravity can hold you (a hump at boosted
   speed). Riding slowly sideways across a near-vertical wall drops you off.
@@ -89,17 +94,20 @@ That trade-off is the game's strategic layer.
 **Air (Rocket League-style)**
 - **Jump (ollie)**: pops instantly when pressed (no wind-up, so it's
   responsive for soccer). Holding it a little longer gives a higher pop.
-  Works anywhere, including flat ground.
+  Works anywhere, including flat ground. *Built as:* Rocket League's jump
+  × 2: a 5.83 m/s pop plus 29.2 m/s² while held for up to 0.2 s, under
+  13 m/s² gravity. A tap peaks at 1.4 m; a held jump peaks at 4.7 m after
+  0.9 s; a held jump plus an immediate double jump peaks at 9.9 m.
 - **Second jump**: one extra pop in the air within ~1.5 s of leaving the
   ground, like the cars' double jump.
 - **Board whack** (second jump with the stick tilted, added after the first
   playtest): the rider grabs the board by the tail and swings it in the
   stick's direction, like a Rocket League dodge that uses the board. It
-  gives a 6 m/s burst that way with no upward pop, and turns the board to
+  gives a 12 m/s burst that way with no upward pop, and turns the board to
   face the new direction of travel (forward or fakie), so a side whack
   still lands clean. For 0.4 s the board's sweet spot (0.8 m out in the
   swing direction, 0.75 m radius) hits the ball once, as if the skater were
-  moving 14 m/s faster. Air control is off mid-swing. A whack hit in the
+  moving 28 m/s faster. Air control is off mid-swing. A whack hit in the
   air is a Ball Touch. Landing mid-swing is fine. A neutral second jump is
   still a plain double jump.
 - **Air boost at full strength**: the thrusters push you where the board's
@@ -173,8 +181,8 @@ Trick names are standard skating vocabulary. Tricks are data files
   while a flip plays or a grab is held, stick pitch is damped to 20%
   (tunable). Without this, holding down for a Tailgrab pitched the landing
   into a bail. Yaw is untouched, so grab + spin works.
-- **Grinds**: hold grind within ~1 m of a rail (even from 0.6 m below, to
-  hop onto ledges) moving at least 3 m/s along it. The board slides along
+- **Grinds**: hold grind within ~2 m of a rail (even from 1.2 m below, to
+  hop onto ledges) moving at least 6 m/s along it. The board slides along
   the rail keeping its speed (boost works), until you jump off, run off the
   end, slow down, or lose balance. Rails have no colliders.
 - **Manuals**: land holding grind, or press grind on the ground. No pushing
@@ -205,10 +213,10 @@ Trick names are standard skating vocabulary. Tricks are data files
 
 ## 6. Ball & soccer
 
-- **Big ball**, ~2 m diameter (taller than a skater), for readability and
-  consistent hits.
-- **Floaty and bouncy**: lower gravity than skaters, lively bounces, rolls
-  up and down the bowl walls.
+- **Big ball**, 3.65 m across (twice a skater's height), for readability
+  and consistent hits.
+- **Floaty and bouncy**: Rocket League's gravity (the same for the ball and
+  the skaters), lively bounces, rolls up and down the bowl walls.
 - **Custom physics, not a Godot RigidBody**, for arcade tuning and because
   online rollback needs to rewind and re-simulate it (see §12).
 - **Body hits**: contact pushes the ball based on relative speed plus an
@@ -221,18 +229,53 @@ Trick names are standard skating vocabulary. Tricks are data files
   air (volleys). A mid-combo kick counts as a Ball Touch trick.
 - Goal is scored when the ball fully crosses the goal line.
 
-*Built as (Phase 3, Rocket League numbers after the first playtest):*
-`Ball` is a CharacterBody3D moved with `move_and_collide` (radius 1 m).
-Its constants are Rocket League's, converted to meters:
-- gravity 6.5 m/s² and air drag 0.03/s;
-- top speed 60 m/s;
+**Scale: Rocket League × 2** (after playtest 2, which said the ball felt
+too small next to RL's). The arena and the 2 m ball were already RL-sized in
+meters (RL's units are centimeters: its ball is 1.83 m across, its field
+82 × 102 m). The rider was the problem: an RL car's roof is only 0.56 m off
+the ground (Octane hitbox 1.18 × 0.84 × 0.36 m), and a rider is 1.8 m tall.
+So the whole soccer world was half-size next to the player, and the chase
+camera, which has to clear the rider's head, looked down on the ball
+instead of up at it.
+
+The fix keeps the rider normal-sized and doubles everything else: every
+Rocket League length, speed and acceleration × 2 (ball, field, goals,
+ceiling, car and ball speeds, gravity, jumps), while times, angles, spin
+rates and mass ratios stay RL's. Time is unchanged, so a jump takes as long
+as RL's and crossing the field at cruise takes as long as in RL. Skatepark
+pieces (kickers, rails, ledges, the bowl) doubled with it. In units of
+ball diameters (BD):
+
+| | Rocket League | Before | Now |
+|---|---|---|---|
+| Ball height ÷ player height | 3.3 (1.83 m ÷ 0.56 m roof) | 1.1 | 2.0 |
+| Goal mouth | 9.8 × 3.5 BD | 7 × 2.25 BD | 9.8 × 3.5 BD |
+| Field | 45 × 56 BD | 41 × 51 BD | 45 × 56 BD |
+| Ground-hit launch | pops up (the car hits below center) | flat (dead center) | 10–12° up |
+| Player vs ball gravity | the same | 2.3× the ball's | the same |
+| Camera height vs ball top | below (1.17 vs 1.83 m) | above (2.4 vs 2 m) | below (3.0 vs 3.65 m) |
+| Sense of speed (cruise ÷ camera height) | 12 /s | 5.8 /s | 9.3 /s |
+
+×2 is where three things line up: the camera can sit above the rider's
+head and still be under the ball's top like RL's; the ball's center is
+above a grounded rider's shoulders, so body hits pop it up a little like a
+car's; and the ball is twice the rider's height. Matching RL's height ratio
+exactly (×3.3) would need a 340 m field and a 46 m/s cruise.
+
+*Built as (Phase 3, Rocket League numbers after the first playtest, × 2
+after the second):* `Ball` is a CharacterBody3D moved with
+`move_and_collide` (radius 1.825 m). Its constants are Rocket League's in
+meters, with lengths, speeds and accelerations × 2:
+- gravity 13 m/s² and air drag 0.03/s;
+- top speed 120 m/s;
 - restitution 0.6 (0.5 off the fence);
 - surface friction μ 0.285 with slip limit 2.0, which turns sliding into
   spin (up to 6 rad/s) and spin into a sideways kick on the bounce, so
   backspin checks a bounce and topspin runs on.
 
-Impacts under 3 m/s don't bounce, so it rolls up the curved transitions
-instead of hopping off each facet.
+Impacts under 6 m/s don't bounce, so it rolls up the curved transitions
+instead of hopping off each facet. A ball spinning at the 6 rad/s cap rolls
+at 11 m/s; faster than that it slides.
 
 A skater's body is a capsule along the board's up (0.35–1.45 m, radius
 0.45). Hits use Rocket League's car-ball model:
@@ -240,14 +283,16 @@ A skater's body is a capsule along the board's up (0.35–1.45 m, radius
   bounce) the ball takes about 6/7 of the closing speed and the skater
   loses the rest;
 - on first contact only, the ball also gets a punch of relative speed ×
-  0.65 (slow) → 0.55 (23 m/s) → 0.30 (46 m/s and up), aimed from the
-  skater's center to the ball's;
+  0.65 (up to 10 m/s) → 0.55 (46 m/s) → 0.30 (92 m/s and up), aimed from
+  the skater's center to the ball's;
 - that punch is flattened vertically (×0.35) and keeps 65% of its
   along-the-nose part, so hits drive the ball low and hard.
 
-A 23 m/s hit sends a resting ball off at ~33 m/s. The kick connects up to
-0.15 s after the press, reaching 1.4 m past the body. Its power is
-17 m/s + 0.75× skater speed with 10° of lift (18° flew over the goal once
+The ball's center (1.825 m up) is above a grounded rider's shoulders, so
+ground hits lift it 10–12°. Measured: a 28 m/s hit sends a resting ball off
+at 39 m/s, a 46 m/s hit at 61 m/s. The kick connects up to
+0.15 s after the press, reaching 2.8 m past the body. Its power is
+34 m/s + 0.75× skater speed with 10° of lift (18° flew over the goal once
 gravity dropped). Stick left/right turns it up
 to 40°; in the air, stick up/down adds or removes up to 20° of lift (on the
 ground, a keyboard's W would otherwise loft every kick). All numbers are in
@@ -266,9 +311,9 @@ ground, a keyboard's W would otherwise loft every kick). All numbers are in
   affect the ball. This keeps it simple and fair online.
 
 *Built as (Phase 3):* bumps trade speed along the line between the two
-bodies (restitution 0.3). At 24 m/s closing speed or more, whoever was
+bodies (restitution 0.3). At 48 m/s closing speed or more, whoever was
 moving into the hit less goes down: they lose the combo and slide to a stop
-in the hit's direction (18 m/s²), with no control for 0.5 s and then 1 s of
+in the hit's direction (36 m/s²), with no control for 0.5 s and then 1 s of
 immunity. Grounded skaters keep only the part of a bump along their nose,
 since wheels kill sideways motion.
 ## 8. Arena (v1: Urban Lot, sized for 3v3)
@@ -299,22 +344,23 @@ it is generated from a seed by `UrbanScenery`, with no colliders.
 
 **Layout**
 
-- **Floor** ~82 × 102 m wall to wall, the same footprint as a Rocket League
-  field (raised from 60 × 84 after the first playtest, along with cruise
-  speed). Mirror-symmetric so neither team has
+- **Floor** 164 × 205 m wall to wall: a Rocket League field × 2 (§6
+  "Scale"; it was 60 × 84, then RL's 82 × 102 after the first playtest). Mirror-symmetric so neither team has
   better trick features.
 - **Perimeter = concrete bowl walls**: a curved transition into a short
-  vert section, ~6 m tall, with grindable metal **coping** along the lip.
+  vert section, 16 m tall (an 8 m transition, then vert that clears the
+  goal mouth), with grindable metal **coping** along the lip.
   Above that, a tall fence (chain-link or clear panels) keeps the ball and
   players in, and the ball bounces off it. The arena is open to the sky, so
-  the ceiling (~32 m up, so a boosted wall launch has room before it) is an invisible barrier
+  the ceiling (41 m up, Rocket League's × 2; cruise speed off the coping
+  stays under it, a boosted launch reaches it) is an invisible barrier
   that flashes briefly when something hits it. The fence isn't rideable:
   the bowl is the skate surface and the coping is the grind line. Corners are rounded bowl
   corners, good for carving lines.
-- **Goals** are set into the end walls at floor level (~14 × 6 m). The wall
-  above the goal is still rideable.
-  *Built as:* 14 × 4.5 m mouths cut through the transition, so the vert and
-  coping above stay. Each goal is a 4 m deep box with a rideable floor and
+- **Goals** are set into the end walls at floor level (35.7 × 12.86 m,
+  Rocket League's × 2). The wall above the goal is still rideable.
+  *Built as:* mouths cut through the transition and part of the vert, so
+  the vert and coping above stay. Each goal is a 17.6 m deep box with a rideable floor and
   glowing trim in the defending team's color. Caps close the cut ends of
   the transition.
 - **Sideline trick zones**: kickers, ledges, rails, and a spine near
@@ -327,9 +373,14 @@ it is generated from a seed by `UrbanScenery`, with no colliders.
   through instead of making weird bounces.
 - Every surface is tagged **ramp** or **flat** for the launch-type rule (§5).
 - *Built so far:* each sideline has two kickers facing each other, a
-  12 m flat rail at 0.6 m between them (kicker → rail is the classic line),
-  and a 14 m grind ledge (0.45 m, rideable top, steel edges) nearer
-  midfield. The coping is a grind line all the way around.
+  24 m flat rail at 1.2 m between them (kicker → rail is the classic line),
+  and a 28 m grind ledge (0.9 m, rideable top, steel edges) nearer
+  midfield. Kickers are 2 m tall at the lip and the midfield humps 1.6 m;
+  all of it doubled with the rest of the world (§6). Rocket League's
+  gravity makes airs ~2.3× longer for the world's size than before, so the
+  kickers sit 59 m from midfield (the lip 40 m before the rail): a kicker
+  launch at cruise speed lands on the middle of the rail, and ~25–31 m/s
+  lands somewhere on it. The coping is a grind line all the way around.
 - Built as modular greybox pieces first, with rails as editable curves
   (Path3D), so layouts are fast to iterate.
 
@@ -346,8 +397,8 @@ it is generated from a seed by `UrbanScenery`, with no colliders.
 
 *Built as (Phase 3):* `SoccerMatch` ticks after the skaters and the ball and
 holds the score, clock, phase (kickoff, playing, goal, ended), overtime
-flag and style-goal result, all as rollback state. Kickoff spots are 29 m
-from midfield, 10 m apart, mirror-symmetric. On a goal the ball explodes
+flag and style-goal result, all as rollback state. Kickoff spots are 58 m
+from midfield, 20 m apart, mirror-symmetric. On a goal the ball explodes
 and everyone can keep riding for 3 s. When the clock runs out tied, golden
 goal starts: the clock counts up and the next goal wins. Ball Touch is a
 trick worth 250 that also counts as 2 extra tricks in the multiplier.
@@ -380,7 +431,10 @@ playtests. A fallback is an "auto-grind" assist option.
 
 - **Camera**: third-person chase that **stays level with the horizon**
   during flips, spins, and aerials (it never rolls with the board). Ball-cam
-  toggle. FOV widens at high speed so speed reads on screen.
+  toggle. FOV widens at high speed so speed reads on screen. *Built as:*
+  Rocket League's default camera (2.7 m back, 1 m up, tilted down 3–5°)
+  at our 2× scale, but raised to 3 m so a ball straight ahead sits above
+  the rider's head instead of behind it: 5.6 m back, 3 m up, ~4° down.
 - **Visual theme: Rocket League meets skatepark.** An **outdoor concrete
   skatepark** under open sky: smooth bowls, worn concrete, metal coping and
   rails, chain-link fences, and **graffiti** on the walls and ramps. On top
@@ -493,6 +547,9 @@ docs/              this file
   predicted by repeating its last input, is off by 6 cm p95 at 100 ms
   (22 cm at 200 ms), with brief ~0.4–0.75 m spikes when a jump or boost
   starts. Those spikes are what visual smoothing will need to hide.
+  Re-run after the ×2 rescale (input broadcast on): own skater still
+  exact; remote 2 cm p95 at 100 ms and 23 cm at 200 ms, same 0.4–0.75 m
+  spikes.
 - **The host decides discrete events**: goals, knockdowns, and boost awards.
   Clients may show boost gains right away, but **goals are only shown once
   the host confirms**, to avoid phantom goals.
@@ -527,7 +584,9 @@ docs/              this file
   exactly one goal, ~130 ms after first predicting it.
 - **Smoothing** (`NetSmoother`). When a rewind moves a remote skater or the
   ball, it's drawn from where it was and eases onto the corrected position
-  (half-life 80 ms; jumps over 4 m are treated as teleports).
+  (half-life 80 ms). Jumps over 8 m for skaters and 16 m for the ball are
+  treated as teleports (kickoff resets), since a mispredicted hit at
+  RL × 2 speeds can put the ball 12 m off.
 - **Wire format.** State goes out with lossless compact serializers
   (`NetSchema`: f32 vectors and transforms, int32, bool, float64), within
   1200-byte packets.
@@ -543,16 +602,18 @@ docs/              this file
   `tools/run_net_match.sh` plays a real match with several headless
   instances and compares them (CI runs a short one).
 - **Measured** (3v3 with 3 humans, all bots driving, +50 ms each way,
-  2% loss, three instances on one laptop):
+  2% loss, three instances on one laptop, at RL × 2 scale):
 
   | | p95 | max |
   |---|---|---|
-  | Own skater, as shown vs. host | exact | 0.1–0.5 m |
-  | Other skaters | 1–4 cm | 0.7–1.5 m |
-  | Ball | exact | 3–4 m |
+  | Own skater, as shown vs. host | exact | 1.8–6.3 m |
+  | Other skaters | 17–18 cm | 4.8–7 m |
+  | Ball | exact | 11.6–12.6 m |
 
-  Every scoreboard matched the host. Rollback cost per frame, median /
-  p95: clients ~6 / 11 ms; host ~10 / 18 ms.
+  The maximums are single moments where a remote player's bump or hit
+  arrived late; that's what the smoothing hides. Both goals in the run were
+  confirmed on every scoreboard exactly as on the host. Rollback cost per
+  frame, median / p95: clients ~5 / 11 ms; host ~9 / 17 ms.
 - **Known risk: host CPU.** Each extra client costs the host about 1 ms per
   re-simulated tick it sends, mostly netfox handling ~300 state properties
   one by one. With 5 human clients at high ping a laptop host would drop
@@ -655,31 +716,34 @@ rather than retrofitted.
 | Value | Start | Notes |
 |---|---|---|
 | Sim tick | 60 Hz | fixed |
-| Cruise (push) speed | ~14 m/s | raised from 10 after the first playtest |
-| Max ground (boost) speed | ~28 m/s | 2× cruise; absolute cap ~32 m/s |
+| World scale | Rocket League × 2 | lengths, speeds and accelerations; times and rates unscaled (§6) |
+| Cruise (push) speed | ~28 m/s | RL's 14 × 2 (14 before playtest 2, 10 before playtest 1) |
+| Max ground (boost) speed | ~56 m/s | 2× cruise; absolute cap ~64 m/s |
 | Boost drain | ~33 per s | ~3 s per 100 |
 | Boost overcharge curve | `100 + 50 × ln(1 + (earned − 100)/50)` | linear below 100 |
 | Flat-launch trick value | ~25% | ramp launch = 100% |
 | Kickoff boost | 33 | |
-| Jump | instant pop, hold up to ~0.2 s for higher | |
+| Jump | 5.83 m/s pop, +29.2 m/s² held for up to 0.2 s | RL × 2: 4.7 m high after 0.9 s; double jump 9.9 m |
 | Second jump window | ~1.5 s after leaving the ground | |
-| Skater gravity | ~15 m/s² | higher than real for snappy arcade feel |
-| Gravity along ramps | ~6 m/s² | the ramp assist |
+| Skater gravity | 13 m/s² | RL × 2, the same as the ball's (was 15 for a snappier feel) |
+| Gravity along ramps | ~12 m/s² | the ramp assist |
+| Grip over convex curves | 29 m/s² + gravity | holds humps and lips to the same speeds as before the rescale |
 | Air rotation | pitch 5, yaw 4.5, roll 5.5 rad/s | reached in ~0.2 s, damps the same way |
-| Ball gravity | 6.5 m/s² | Rocket League's ball; skaters stay at 15 |
-| Ball diameter | ~2 m | |
-| Ball max speed | 60 m/s | Rocket League |
+| Ball gravity | 13 m/s² | RL × 2; skaters fall the same |
+| Ball diameter | 3.65 m | RL × 2, about twice a rider's height |
+| Ball max speed | 120 m/s | RL × 2 |
 | Ball bounce / friction | restitution 0.6, μ 0.285, max spin 6 rad/s | Rocket League |
-| Bowl wall height / ceiling | ~6 m / ~32 m | wall has vert section + coping |
+| Field / goal | 164 × 205 m / 35.7 × 12.86 × 17.6 m | RL × 2 |
+| Bowl wall height / ceiling | 16 m / 41 m | 8 m transition + vert + coping; ceiling RL × 2 |
 | Clean landing tolerance | ~40° board tilt, ~45° heading | forgiving |
 | Combo → boost | 40 × (score / 1000)^0.6 | flattens big combos; doubled after playtest 1 |
 | Repeat penalty | ×1, ×0.75, ×0.5, ×0.25, ×0.1 | window 5 s |
-| Grind snap | 1 m, from ≥ 3 m/s along the rail | |
+| Grind snap | 2 m, from ≥ 6 m/s along the rail | |
 | Trick pitch damping | 20% | while a flip/grab plays |
-| Kick cooldown | ~0.5 s | window 0.15 s, reach 1.4 m |
-| Kick power | 17 m/s + 0.75 × skater speed | 10° lift |
+| Kick cooldown | ~0.5 s | window 0.15 s, reach 2.8 m |
+| Kick power | 34 m/s + 0.75 × skater speed | 10° lift |
 | Body hit | mass 6:1, punch 0.65→0.55→0.30 × relative speed | Rocket League's extra impulse; ×0.35 vertical |
-| Board whack | +6 m/s dodge, hits as if +14 m/s, 0.4 s | second jump with the stick tilted |
-| Knockdown threshold | ~24 m/s closing speed | roughly "boosting" |
+| Board whack | +12 m/s dodge, hits as if +28 m/s, 0.4 s | second jump with the stick tilted |
+| Knockdown threshold | ~48 m/s closing speed | roughly "boosting" |
 | Knockdown get-up / immunity | ~0.5 s / ~1 s | get-up ≤ 1 s |
 | Match length | 5 min | golden-goal overtime |

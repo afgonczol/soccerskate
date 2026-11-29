@@ -4,4 +4,4 @@
 
 [resource]
 script = ExtResource("1_tuning")
-cruise_speed = 14.0
+cruise_speed = 28.0

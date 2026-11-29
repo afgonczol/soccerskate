@@ -18,9 +18,9 @@ func _init() -> void:
 	add_child(arena)
 
 
-## Default spawn: near the +Z end facing -Z, so there's ~70 m of flat floor
+## Default spawn: near the +Z end facing -Z, so there's ~150 m of flat floor
 ## ahead.
-const SPAWN := Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 30))
+const SPAWN := Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 60))
 
 ## Adds a skater at [param xform] with fresh default tuning (so tests never
 ## see edits made through the tuning panel).
@@ -34,12 +34,13 @@ func add_skater(xform: Transform3D = SPAWN) -> Skater:
 	return s
 
 
-## Adds the ball at [param pos] with fresh default tuning.
-func add_ball(pos := Vector3(0, 1, 0)) -> Ball:
+## Adds the ball at [param pos] (default: resting at midfield) with fresh
+## default tuning.
+func add_ball(pos: Variant = null) -> Ball:
 	ball = BALL_SCENE.instantiate()
 	ball.tuning = BallTuning.new()
 	add_child(ball)
-	ball.reset_to(pos)
+	ball.reset_to(pos if pos is Vector3 else Vector3(0, ball.radius(), 0))
 	return ball
 
 

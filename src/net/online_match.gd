@@ -60,7 +60,9 @@ func _ready() -> void:
 				events.remote_skaters.append(skaters[i])
 		Net.player_left.connect(_on_player_left)
 
-	var smoothers := {"ball": _smooth(ball)}
+	# The ball moves up to twice as fast as a skater, and a mispredicted hit
+	# can put it 12 m off; kickoff resets are still far bigger.
+	var smoothers := {"ball": _smooth(ball, 16.0)}
 	for s in skaters:
 		smoothers[s.name] = _smooth(s)
 	var mine := _my_skater()
@@ -110,10 +112,11 @@ func _add_bot(index: int) -> void:
 	_bots[index] = bot
 
 
-func _smooth(body: Node3D) -> NetSmoother:
+func _smooth(body: Node3D, max_correction: float = 8.0) -> NetSmoother:
 	var sm := NetSmoother.new()
 	sm.name = "Smooth_%s" % body.name
 	sm.body = body
+	sm.max_correction = max_correction
 	add_child(sm)
 	return sm
 

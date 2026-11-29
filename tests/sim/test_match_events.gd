@@ -39,9 +39,11 @@ func _step(n: int = 1) -> void:
 		events._confirm()
 
 
+## Rolls the ball into team B's goal (+Z) from just in front of it.
 func _shoot_into_goal() -> void:
-	world.ball.reset_to(Vector3(0, 1, 45))
-	world.ball.velocity = Vector3(0, 0, 18)
+	var r := world.ball.radius()
+	world.ball.reset_to(Vector3(0, r, world.arena.field_length * 0.5 - 4.0 * r))
+	world.ball.velocity = Vector3(0, 0, 20.0 * r)
 
 
 func _step_until_goal() -> int:

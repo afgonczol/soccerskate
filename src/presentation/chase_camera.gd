@@ -4,19 +4,24 @@ extends Camera3D
 ## horizon no matter how the board rotates, swings behind the direction of
 ## travel, and widens its FOV with speed. Presentation only: reads the
 ## target, never touches simulation state.
+##
+## Framed like Rocket League's default camera at our 2× scale (distance
+## 2.7 m × 2, a few degrees of downward tilt), but higher, so a ball
+## straight ahead sits above the rider's head instead of behind it.
 
 @export var target: Skater
 ## Ball cam (toggled per player, see PlayerInput.ball_cam) keeps this in
 ## view from behind the skater.
 @export var ball: Node3D
-@export var distance: float = 6.5
-@export var height: float = 2.4
-## Point the camera looks at, above the target's origin.
-@export var look_height: float = 1.2
+@export var distance: float = 5.6
+@export var height: float = 3.0
+## Point the camera looks at, above the target's origin. With the numbers
+## above this tilts the view down ~4°, like Rocket League's -3 to -5.
+@export var look_height: float = 2.6
 @export var base_fov: float = 75.0
 @export var max_fov: float = 92.0
 ## Speed at which the FOV reaches max_fov (m/s).
-@export var fov_full_speed: float = 23.0
+@export var fov_full_speed: float = 46.0
 ## How quickly the camera swings behind the direction of travel (1/s).
 @export var follow_sharpness: float = 5.0
 ## How quickly the camera follows the target up and down (1/s). Lower is
@@ -95,7 +100,7 @@ func _process(delta: float) -> void:
 func _desired_direction() -> Vector3:
 	var v := target.velocity
 	v.y = 0.0
-	if v.length() > 3.0:
+	if v.length() > 6.0:
 		return v.normalized()
 	var n := target.nose()
 	n.y = 0.0
