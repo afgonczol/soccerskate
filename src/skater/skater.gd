@@ -189,6 +189,7 @@ func _ready() -> void:
 	# Both nodes process their settings deferred, after this runs.
 	_rollback.state_properties = STATE_PROPERTIES.duplicate()
 	_rollback.input_properties = INPUT_PROPERTIES.duplicate()
+	_rollback.set_schema(NetSchema.for_state(self, STATE_PROPERTIES))
 	_interpolator.properties = [":global_transform"]
 
 

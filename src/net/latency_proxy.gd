@@ -2,11 +2,18 @@ class_name LatencyProxy
 extends Node
 ## A UDP proxy that delays (and optionally drops) packets in both directions,
 ## for testing netcode under lag (DESIGN §13 debug tools). Clients connect to
-## [member listen_port]; packets are forwarded to the real server on
-## [member target_port] after [member latency_ms], and replies come back the
-## same way. Round-trip time is about twice [member latency_ms].
+## [member listen_port] on localhost; packets are forwarded to the real
+## server at [member target_address]:[member target_port] after
+## [member latency_ms], and replies come back the same way. Round-trip time
+## grows by about twice [member latency_ms].
+##
+## It can run next to the server (the sync spike) or inside a client that
+## wants to play with extra lag ("Join" with simulated lag in the menu).
 
+## Local port clients connect to. 0 picks a free one; read it back from
+## [method get_port] after [method start].
 @export var listen_port: int = 20000
+@export var target_address: String = "127.0.0.1"
 @export var target_port: int = 19999
 @export var latency_ms: int = 50
 @export_range(0.0, 1.0) var loss: float = 0.0
@@ -28,6 +35,11 @@ func start() -> Error:
 	return err
 
 
+## The local port clients should connect to.
+func get_port() -> int:
+	return _listener.get_local_port()
+
+
 func _process(_delta: float) -> void:
 	pump()
 
@@ -46,8 +58,8 @@ func pump() -> void:
 		var port := _listener.get_packet_port()
 		if not _upstream.has(port):
 			var up := PacketPeerUDP.new()
-			up.bind(0, "127.0.0.1")
-			up.set_dest_address("127.0.0.1", target_port)
+			up.bind(0)
+			up.set_dest_address(target_address, target_port)
 			_upstream[port] = up
 			_client_ip[port] = _listener.get_packet_ip()
 		_enqueue(now, true, port, data)

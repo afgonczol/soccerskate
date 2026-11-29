@@ -26,4 +26,4 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if _ball:
-		_mesh.visible = not _ball.exploded
+		_mesh.visible = not (_ball.exploded and _ball.explosion_confirmed)

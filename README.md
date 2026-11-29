@@ -6,8 +6,9 @@ Rocket League-style soccer, but you're a skateboarder on a rocket-powered board.
 Score goals in an outdoor concrete skatepark, earn boost by landing tricks off ramps, and use
 that boost to fly and launch even higher.
 
-Status: **Phase 3 (soccer)**, plus a first look pass. A local 1v1 match: you against a test
-bot, or two players in split-screen. Hit and kick a big floaty ball into goals set into the
+Status: **Phase 4 (online)**, plus a first look pass. Play online with friends (host or join
+by address, up to 3v3, bots fill empty slots), or locally: you against a test bot, or two
+players in split-screen. Hit and kick a big floaty ball into goals set into the
 end walls, bump and knock each other down, 5-minute clock with golden-goal overtime. A skater rides the Urban
 Lot, a concrete bowl sunk into a city block with bleachers, big screens and team-colored
 graffiti: carve and powerslide, ride up the bowl walls and launch off the coping, hit kickers
@@ -20,13 +21,27 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design, roadmap and technical plan.
 ## Running it
 
 1. Install [Godot 4.7.2](https://godotengine.org/download) (standard build, not .NET).
-2. Open `project.godot` in Godot and press **F5**.
+2. Open `project.godot` in Godot and press **F5**. The menu offers local play, hosting and
+   joining.
 
-Or from a terminal:
+Or from a terminal (`godot --path .` opens the menu; this skips straight to a local match):
 
 ```bash
 godot --path . res://src/main.tscn
 ```
+
+### Playing online
+
+One player picks **Host** (default port 24680); everyone else types the host's address and
+picks **Join**. In the lobby, pick a team; the host sets the team size (1v1 to 3v3), whether
+bots fill empty slots, and starts the match. Over the internet the host needs to forward UDP
+port 24680 to their machine, or everyone can join the same [Tailscale](https://tailscale.com)
+network and use the host's Tailscale address. Everyone must run the same build.
+
+To try it on one computer, run two copies: in the editor, *Debug → Customize Run Instances*,
+enable multiple instances, and give the second one the arguments `-- --join=127.0.0.1` (the
+first can use `-- --host`). The **Test lag** fields on the join screen add simulated latency
+and packet loss to see how it plays on a worse connection.
 
 ### Controls (so far)
 
@@ -49,8 +64,10 @@ godot --path . res://src/main.tscn
 | Kick (stick aims; mid-combo it's a Ball Touch) | LB | Left mouse |
 | Ball cam on/off | R3 | C |
 | Look around | Right stick | — |
-| Restart the match | Back | R |
-| Split-screen 2 players on/off | — | F4 |
+| Restart the match (online: host only) | Back | R |
+| Split-screen 2 players on/off (local) | — | F4 |
+| Menu (local: back to the title; online: leave, rematch, back to lobby) | — | Esc |
+| Network overlay (online: ping, loss, rollbacks, corrections) | — | F2 |
 | Tuning panel / debug readout (hidden at start) | — | F1 / F3 |
 
 Split-screen: with two joypads each player gets one; otherwise player 1 uses the keyboard
@@ -75,11 +92,17 @@ godot --headless -s addons/gut/gut_cmdln.gd -gexit
 They also run on every push and pull request (GitHub Actions). In the editor, the GUT panel
 at the bottom runs them too.
 
-### Netcode sync spike
+### Network tests
 
-`tools/run_sync_spike.sh [latency_ms] [loss] [seconds]` starts a headless host and client
-with bot-driven skaters, routes them through a latency/packet-loss proxy, and compares what
-each side simulated (needs `python3`; set `GODOT` if `godot` isn't on your PATH).
+`tools/run_net_match.sh [clients] [latency_ms] [loss] [seconds]` plays a real online match
+with several headless copies of the game: a host and N clients (each joining through the lag
+simulator), a bot driving every player and bots filling a 3v3. It then compares what each
+client saw with what the host decided: prediction error for your own skater, the others and
+the ball, rollback cost, and that every scoreboard showed exactly the host's confirmed
+goals. `TEAM_SIZE=1` makes it a 1v1, which scores more often. CI runs a short version.
+
+`tools/run_sync_spike.sh` is the older Phase 1 spike (two skaters, no match). Both need
+`python3`; set `GODOT` if `godot` isn't on your PATH.
 
 ## Project layout
 
@@ -94,13 +117,13 @@ src/skater/    Skater node, movement rules (SkaterMotor), SkaterTuning resource;
 src/arena/     procedural arena (ArenaBuilder), ramp pieces, grind rails and ledges,
                surface tags, levels/,
                materials/ (shaders, noise), scenery/ (city block, graffiti)
-src/net/       latency proxy, netcode sync spike
+src/net/       online session and lobby, online match, lag simulator, net logging, sync spike
 src/presentation/  chase camera, skater rider and board, boost effects, team palette
 src/ui/        boost gauge, combo display, scoreboard, live tuning panel, debug readout
 data/tuning/   tuning resources
 data/tricks/   one .tres per trick, plus trick_book.tres listing them
 tests/         GUT tests: unit/, arena/, sim/ (headless simulation)
-tools/         input map generator, screenshot capture, trick-line capture, sync spike runner
+tools/         input map generator, screenshot capture, trick-line capture, network tests
 docs/          design doc
 ```
 

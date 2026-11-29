@@ -41,6 +41,11 @@ var last_toucher: int = -1
 var last_touch_tick: int = 0
 var last_touch_style: bool = false
 
+## Presentation hint, not simulation state: false while a goal has blown
+## the ball up in this peer's prediction but the host hasn't confirmed it
+## (MatchEvents), so the ball stays visible in case it's corrected away.
+var explosion_confirmed: bool = true
+
 var _pending_reset: Variant = null
 
 @onready var _rollback: RollbackSynchronizer = get_node_or_null(^"RollbackSynchronizer")
@@ -55,6 +60,7 @@ func _ready() -> void:
 		(shape.shape as SphereShape3D).radius = tuning.radius
 	if _rollback:
 		_rollback.state_properties = STATE_PROPERTIES.duplicate()
+		_rollback.set_schema(NetSchema.for_state(self, STATE_PROPERTIES))
 	if _interpolator:
 		_interpolator.properties = [":global_transform"]
 

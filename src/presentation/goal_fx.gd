@@ -5,6 +5,8 @@ extends Node3D
 
 @export var soccer: SoccerMatch
 @export var ball: Ball
+## Online: confirmed goals only (see MatchEvents). Unset offline.
+@export var events: MatchEvents
 
 var _burst: GPUParticles3D
 var _sparkle: GPUParticles3D
@@ -15,19 +17,26 @@ func _ready() -> void:
 	_burst = _particles(220, 1.4, 0.9, 10.0, 26.0)
 	_sparkle = _particles(160, 2.2, 0.25, 4.0, 14.0)
 	if soccer:
-		_prev_goals = soccer.goals
+		_prev_goals = _goals()
 
 
 func _process(_delta: float) -> void:
-	if soccer == null or ball == null or soccer.goals == _prev_goals:
+	if soccer == null or ball == null or _goals() == _prev_goals:
 		return
-	_prev_goals = soccer.goals
+	var scored := _goals() > _prev_goals
+	_prev_goals = _goals()
+	if not scored:
+		return  # A rematch reset the count.
 	global_position = ball.global_position
-	var col := Palette.team_color(soccer.last_goal_team)
+	var col := Palette.team_color(events.last_goal_team if events else soccer.last_goal_team)
 	for p: GPUParticles3D in [_burst, _sparkle]:
 		var pm := p.process_material as ParticleProcessMaterial
 		pm.color_ramp = _ramp([Color(1, 1, 1, 1), Color(col.lightened(0.4), 1.0), Color(col, 0.8), Color(col.darkened(0.3), 0.0)])
 		p.restart()
+
+
+func _goals() -> int:
+	return events.goals if events else soccer.goals
 
 
 func _particles(amount: int, lifetime: float, size: float, v_min: float, v_max: float) -> GPUParticles3D:

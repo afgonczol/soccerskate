@@ -36,3 +36,34 @@ jobs:
         run: |
           timeout 600 ~/godot/godot --headless -s addons/gut/gut_cmdln.gd -gexit 2>&1 | tee gut.log
           grep -q "All tests passed" gut.log
+
+  net-match:
+    # A real online match between headless instances (tools/run_net_match.sh):
+    # a host and a client with simulated lag, compared against each other.
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.7.2
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Download Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot
+          curl -sSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+
+      - name: Import project
+        run: timeout 300 ~/godot/godot --headless --import || true
+
+      - name: Online 1v1 with 50 ms lag
+        run: TEAM_SIZE=1 GODOT=~/godot/godot OUT_DIR="$RUNNER_TEMP" tools/run_net_match.sh 1 50 0.02 25
