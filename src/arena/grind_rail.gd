@@ -15,7 +15,7 @@ extends Node3D
 const GROUP := &"grind_rails"
 
 ## The line, in this node's space. The board's contact point rides on it.
-@export var points: PackedVector3Array = PackedVector3Array([Vector3(0, 0.6, 4), Vector3(0, 0.6, -4)]):
+@export var points: PackedVector3Array = PackedVector3Array([Vector3(0, 1.2, 8), Vector3(0, 1.2, -8)]):
 	set(v):
 		points = v
 		_dirty = true

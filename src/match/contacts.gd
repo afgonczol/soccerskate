@@ -78,7 +78,8 @@ static func _impact(s: Skater, ball: Ball, point_vel: Vector3, n: Vector3, fresh
 
 
 static func _punch_factor(speed: float, bt: BallTuning) -> float:
-	const SLOW := 5.0
+	# Rocket League's 5 m/s, × 2 (BallTuning).
+	const SLOW := 10.0
 	if speed <= SLOW:
 		return bt.punch_slow
 	if speed <= bt.punch_medium_speed:

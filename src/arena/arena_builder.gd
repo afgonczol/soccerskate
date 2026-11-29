@@ -13,6 +13,9 @@ extends Node3D
 ## The bowl is a 2D wall profile swept along a rounded rectangle. The
 ## rectangle is the vertical face of the wall; the transition curves inward
 ## from it onto the floor.
+##
+## Sizes are Rocket League's × 2 (DESIGN §6, §8): field, goals and ceiling.
+## The bowl wall is taller than that so the vert and coping clear the goal.
 
 const GENERATED_META := &"arena_generated"
 const CONCRETE := preload("res://src/arena/materials/concrete.gdshader")
@@ -20,36 +23,37 @@ const CONCRETE := preload("res://src/arena/materials/concrete.gdshader")
 const FENCE_MESH_HEIGHT := 4.0
 
 @export_group("Field")
-## Width (X) at the vertical wall face, in meters.
-@export_range(10.0, 200.0, 0.5) var field_width: float = 82.0:
+## Width (X) at the vertical wall face, in meters. Rocket League: 81.92 × 2.
+@export_range(10.0, 400.0, 0.5) var field_width: float = 164.0:
 	set(v):
 		field_width = v
 		_queue_build()
-## Length (Z, goal to goal) at the vertical wall face, in meters.
-@export_range(10.0, 200.0, 0.5) var field_length: float = 102.0:
+## Length (Z, goal to goal) at the vertical wall face, in meters. Rocket
+## League: 102.4 × 2.
+@export_range(10.0, 400.0, 0.5) var field_length: float = 205.0:
 	set(v):
 		field_length = v
 		_queue_build()
 ## Radius of the rounded bowl corners, at the wall face.
-@export_range(1.0, 40.0, 0.5) var corner_radius: float = 17.0:
+@export_range(1.0, 80.0, 0.5) var corner_radius: float = 34.0:
 	set(v):
 		corner_radius = v
 		_queue_build()
 
 @export_group("Bowl wall")
 ## Height of the coping above the floor.
-@export_range(1.0, 15.0, 0.1) var wall_height: float = 6.0:
+@export_range(1.0, 30.0, 0.1) var wall_height: float = 16.0:
 	set(v):
 		wall_height = v
 		_queue_build()
 ## Radius of the curved transition from floor to vert. The rest of the wall
 ## height is vertical.
-@export_range(0.5, 15.0, 0.1) var transition_radius: float = 4.0:
+@export_range(0.5, 30.0, 0.1) var transition_radius: float = 8.0:
 	set(v):
 		transition_radius = v
 		_queue_build()
-## Height of the invisible ceiling.
-@export_range(5.0, 60.0, 0.5) var ceiling_height: float = 32.0:
+## Height of the invisible ceiling. Rocket League: 20.44 × 2.
+@export_range(5.0, 100.0, 0.5) var ceiling_height: float = 41.0:
 	set(v):
 		ceiling_height = v
 		_queue_build()
@@ -62,19 +66,22 @@ const FENCE_MESH_HEIGHT := 4.0
 		_queue_build()
 
 @export_group("Goals")
-## Goal mouth width (X), cut into both end walls at floor level.
-@export_range(2.0, 40.0, 0.5) var goal_width: float = 14.0:
+## Goal mouth width (X), cut into both end walls at floor level. Rocket
+## League: 17.86 × 2.
+@export_range(2.0, 80.0, 0.1) var goal_width: float = 35.7:
 	set(v):
 		goal_width = v
 		_queue_build()
 ## Goal mouth height. At least the transition radius (the cut goes through
 ## the whole curve); the vert above it stays, with the coping on top.
-@export_range(1.0, 15.0, 0.1) var goal_height: float = 4.5:
+## Rocket League: 6.43 × 2.
+@export_range(1.0, 30.0, 0.01) var goal_height: float = 12.86:
 	set(v):
 		goal_height = v
 		_queue_build()
-## How far the goal box goes back behind the wall face.
-@export_range(1.0, 15.0, 0.5) var goal_depth: float = 4.0:
+## How far the goal box goes back behind the wall face. Rocket League:
+## 8.8 × 2.
+@export_range(1.0, 30.0, 0.1) var goal_depth: float = 17.6:
 	set(v):
 		goal_depth = v
 		_queue_build()
@@ -262,11 +269,11 @@ func _build_goals() -> void:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var z := (face - 0.03) * end
-		var t := 0.14
+		var t := 0.3
 		for sx: float in [-1.0, 1.0]:
 			Geo.add_box(st, Transform3D(Basis.IDENTITY, Vector3(hw * sx, gh * 0.5, z)), Vector3(t, gh, t))
 		Geo.add_box(st, Transform3D(Basis.IDENTITY, Vector3(0, gh, z)), Vector3(goal_width + t, t, t))
-		Geo.add_box(st, Transform3D(Basis.IDENTITY, Vector3(0, 0.005, face * end)), Vector3(goal_width, 0.01, 0.2))
+		Geo.add_box(st, Transform3D(Basis.IDENTITY, Vector3(0, 0.005, face * end)), Vector3(goal_width, 0.01, 0.4))
 		st.set_material(glow)
 		var trim := MeshInstance3D.new()
 		trim.mesh = st.commit()

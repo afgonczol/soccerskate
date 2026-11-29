@@ -12,8 +12,9 @@ var _prev_goals := 0
 
 
 func _ready() -> void:
-	_burst = _particles(220, 1.4, 0.9, 10.0, 26.0)
-	_sparkle = _particles(160, 2.2, 0.25, 4.0, 14.0)
+	# Sized for the 2× scale world (DESIGN §6).
+	_burst = _particles(220, 1.4, 1.8, 20.0, 52.0)
+	_sparkle = _particles(160, 2.2, 0.5, 8.0, 28.0)
 	if soccer:
 		_prev_goals = soccer.goals
 
@@ -39,17 +40,17 @@ func _particles(amount: int, lifetime: float, size: float, v_min: float, v_max: 
 	p.emitting = false
 	p.local_coords = false
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.visibility_aabb = AABB(Vector3(-40, -10, -40), Vector3(80, 50, 80))
+	p.visibility_aabb = AABB(Vector3(-80, -20, -80), Vector3(160, 100, 160))
 	var pm := ParticleProcessMaterial.new()
 	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	pm.emission_sphere_radius = 1.0
+	pm.emission_sphere_radius = 1.8
 	pm.direction = Vector3(0, 1, 0)
 	pm.spread = 180.0
 	pm.initial_velocity_min = v_min
 	pm.initial_velocity_max = v_max
 	pm.damping_min = 6.0
 	pm.damping_max = 10.0
-	pm.gravity = Vector3(0, -3, 0)
+	pm.gravity = Vector3(0, -6, 0)
 	pm.scale_min = 0.6
 	pm.scale_max = 1.4
 	p.process_material = pm

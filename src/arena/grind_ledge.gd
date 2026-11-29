@@ -6,15 +6,15 @@ extends Node3D
 ## manual pad). Runs along Z. Skater-only collision, so the ball rolls
 ## through it.
 
-@export_range(0.5, 40.0, 0.1) var length: float = 12.0:
+@export_range(0.5, 80.0, 0.1) var length: float = 24.0:
 	set(v):
 		length = v
 		_queue_build()
-@export_range(0.2, 4.0, 0.05) var width: float = 0.9:
+@export_range(0.2, 4.0, 0.05) var width: float = 1.8:
 	set(v):
 		width = v
 		_queue_build()
-@export_range(0.1, 1.5, 0.01) var height: float = 0.45:
+@export_range(0.1, 3.0, 0.01) var height: float = 0.9:
 	set(v):
 		height = v
 		_queue_build()

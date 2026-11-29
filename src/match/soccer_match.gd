@@ -40,9 +40,9 @@ const STATE_PROPERTIES: Array[String] = [
 ## Celebration after a goal before the next kickoff (s).
 @export_range(0.0, 10.0, 0.5) var celebration_time: float = 3.0
 ## Distance of the kickoff spots from midfield (m).
-@export_range(5.0, 50.0, 0.5) var kickoff_distance: float = 29.0
+@export_range(5.0, 100.0, 0.5) var kickoff_distance: float = 58.0
 ## Spacing between teammates' kickoff spots (m).
-@export_range(2.0, 30.0, 0.5) var kickoff_spacing: float = 10.0
+@export_range(2.0, 60.0, 0.5) var kickoff_spacing: float = 20.0
 ## A goal is a style goal if its scorer's Ball Touch was this recent (s).
 @export_range(0.0, 10.0, 0.5) var style_window: float = 3.0
 

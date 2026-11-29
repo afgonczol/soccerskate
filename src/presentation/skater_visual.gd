@@ -379,11 +379,11 @@ func _update_pose(delta: float) -> void:
 		var up := s.up()
 		yaw_rate = _prev_nose.cross(nose).dot(up) / delta
 	_prev_nose = nose
-	var sliding := grounded and not s.is_manualing() and inp.brake > 0.3 and absf(inp.steer.x) > 0.3 and speed > 2.0
+	var sliding := grounded and not s.is_manualing() and inp.brake > 0.3 and absf(inp.steer.x) > 0.3 and speed > 4.0
 	var lean_target := 0.0
 	if grounded:
 		# Lean into the turn: toward the toe side (+X) when turning right.
-		lean_target = clampf(-yaw_rate * s.forward_speed() / 14.0, -0.5, 0.5)
+		lean_target = clampf(-yaw_rate * s.forward_speed() / 28.0, -0.5, 0.5)
 		if sliding:
 			lean_target = -0.35 * signf(s.forward_speed())
 	if grinding:

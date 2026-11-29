@@ -1,5 +1,6 @@
 extends GutTest
 ## Ball physics (DESIGN §6): floaty, bouncy, rolls in the bowl, stays in.
+## Distances and speeds are at the game's 2× Rocket League scale.
 
 var world: SimWorld
 var ball: Ball
@@ -9,7 +10,7 @@ func before_each() -> void:
 	world = SimWorld.new()
 	add_child_autofree(world)
 	await wait_physics_frames(1)
-	ball = world.add_ball(Vector3(0, 8, 0))
+	ball = world.add_ball(Vector3(0, 16, 0))
 
 
 func test_dropped_ball_bounces_lower_and_settles() -> void:
@@ -19,27 +20,30 @@ func test_dropped_ball_bounces_lower_and_settles() -> void:
 	for i in 600:
 		world.step()
 		var y := ball.global_position.y
-		if rising and y < prev_y:
+		# (Ignore float jitter once it's resting on the floor.)
+		if rising and y < prev_y and prev_y > ball.radius() + 0.05:
 			peaks.append(prev_y)
 		rising = y > prev_y
 		prev_y = y
 	assert_gt(peaks.size(), 1, "should bounce more than once")
-	assert_lt(peaks[0], 8.0)
-	assert_gt(peaks[0], 3.0, "lively bounce")
+	assert_lt(peaks[0], 16.0)
+	assert_gt(peaks[0], 6.0, "lively bounce")
 	for k in range(1, peaks.size()):
 		assert_lt(peaks[k], peaks[k - 1])
 	assert_almost_eq(ball.global_position.y, ball.radius(), 0.02, "comes to rest on the floor")
 	assert_lt(ball.velocity.length(), 0.2)
 
 
-func test_floatier_than_a_skater() -> void:
-	assert_lt(ball.tuning.gravity, SkaterTuning.new().gravity * 0.7)
+func test_falls_like_a_skater() -> void:
+	# Rocket League: the ball and the cars share one gravity.
+	assert_eq(ball.tuning.gravity, SkaterTuning.new().gravity)
 
 
 func test_rolls_up_the_bowl_and_back_without_hopping() -> void:
-	ball.reset_to(Vector3(15, 1, 20))
+	# Wide of the goal mouth.
+	ball.reset_to(Vector3(30, ball.radius(), world.arena.field_length * 0.5 - 50.0))
 	world.step()
-	ball.velocity = Vector3(0, 0, 8.5)
+	ball.velocity = Vector3(0, 0, 17)
 	var max_y := 0.0
 	var left_surface := false
 	for i in 480:
@@ -47,13 +51,13 @@ func test_rolls_up_the_bowl_and_back_without_hopping() -> void:
 		max_y = maxf(max_y, ball.global_position.y)
 		# Rolling: never more than a hair off the floor or wall.
 		var probe := PhysicsRayQueryParameters3D.create(ball.global_position,
-				ball.global_position + Vector3(0, -1.2, 1.2).normalized() * (ball.radius() + 0.4), Surface.LAYER_WORLD)
-		if max_y < 3.0 and world.get_world_3d().direct_space_state.intersect_ray(probe).is_empty() \
-				and ball.global_position.y > ball.radius() + 0.3:
+				ball.global_position + Vector3(0, -1.2, 1.2).normalized() * (ball.radius() + 0.8), Surface.LAYER_WORLD)
+		if max_y < ball.radius() + 3.5 and world.get_world_3d().direct_space_state.intersect_ray(probe).is_empty() \
+				and ball.global_position.y > ball.radius() + 0.6:
 			left_surface = true
-	assert_gt(max_y, 3.0, "rolled well up the transition")
+	assert_gt(max_y, ball.radius() + 3.5, "rolled well up the transition")
 	assert_false(left_surface, "shouldn't hop off the curve on the way up")
-	assert_lt(ball.global_position.z, world.arena.field_length * 0.5 - 5.0, "rolled back out")
+	assert_lt(ball.global_position.z, world.arena.field_length * 0.5 - 10.0, "rolled back out")
 
 
 func test_stays_inside_the_arena() -> void:
@@ -75,9 +79,9 @@ func test_stays_inside_the_arena() -> void:
 
 
 func test_rolls_into_the_goal() -> void:
-	ball.reset_to(Vector3(2, 1, 40))
+	ball.reset_to(Vector3(4, ball.radius(), 80))
 	world.step()
-	ball.velocity = Vector3(0, 0, 15)
+	ball.velocity = Vector3(0, 0, 30)
 	var crossed := 0
 	for i in 120:
 		world.step()
@@ -95,20 +99,23 @@ func test_frozen_ball_stays_put() -> void:
 
 
 func test_rocket_league_numbers() -> void:
+	# Rocket League's, with lengths and speeds × 2.
 	var t := BallTuning.new()
-	assert_eq(t.gravity, 6.5)
-	assert_eq(t.max_speed, 60.0)
+	assert_eq(t.radius, 0.9125 * 2.0)
+	assert_eq(t.gravity, 6.5 * 2.0)
+	assert_eq(t.max_speed, 60.0 * 2.0)
 	assert_eq(t.bounce, 0.6)
+	assert_eq(t.max_spin, 6.0)
 
 
 func test_sliding_ball_picks_up_topspin() -> void:
-	ball.reset_to(Vector3(0, 1.0, 0))
+	ball.reset_to(Vector3(0, ball.radius(), 0))
 	world.step()
-	ball.velocity = Vector3(10, -4, 0)
+	ball.velocity = Vector3(20, -8, 0)
 	world.step(5)
 	# Rolling toward +X spins about -Z.
 	assert_lt(ball.spin.z, -1.0, "friction turns the slide into roll")
-	assert_lt(ball.velocity.x, 10.0, "and that costs some speed")
+	assert_lt(ball.velocity.x, 20.0, "and that costs some speed")
 
 
 func test_backspin_checks_a_bounce() -> void:

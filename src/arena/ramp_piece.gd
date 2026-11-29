@@ -18,12 +18,12 @@ enum Shape {
 		shape = v
 		_queue_build()
 ## Across the ramp (X), meters.
-@export_range(0.5, 40.0, 0.1) var width: float = 4.0:
+@export_range(0.5, 80.0, 0.1) var width: float = 8.0:
 	set(v):
 		width = v
 		_queue_build()
 ## Height of the lip (kicker) or crest (hump), meters.
-@export_range(0.1, 10.0, 0.05) var height: float = 1.0:
+@export_range(0.1, 10.0, 0.05) var height: float = 2.0:
 	set(v):
 		height = v
 		_queue_build()
@@ -33,7 +33,7 @@ enum Shape {
 		lip_angle = v
 		_queue_build()
 ## Hump: length along Z. Kicker: derived from height and lip angle.
-@export_range(0.5, 40.0, 0.1) var length: float = 8.0:
+@export_range(0.5, 80.0, 0.1) var length: float = 16.0:
 	set(v):
 		length = v
 		_queue_build()

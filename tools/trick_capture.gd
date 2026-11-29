@@ -68,13 +68,13 @@ func _process(_delta: float) -> bool:
 		var line = _args.get("line", "kicker")
 		var xf := Transform3D.IDENTITY
 		if line == "kicker":
-			xf = Transform3D(Basis.IDENTITY, Vector3(34, 0.05, 32))
+			xf = Transform3D(Basis.IDENTITY, Vector3(68, 0.05, 82))
 		elif line == "manual":
-			xf = Transform3D(Basis.IDENTITY, Vector3(10, 0.05, 30))
+			xf = Transform3D(Basis.IDENTITY, Vector3(20, 0.05, 60))
 		elif line == "whack":
-			xf = Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 9))
+			xf = Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 18))
 		elif line == "coping":
-			xf = Transform3D(Basis.looking_at(Vector3.FORWARD, Vector3.UP), Vector3(40.7, 6.6, 10))
+			xf = Transform3D(Basis.looking_at(Vector3.FORWARD, Vector3.UP), Vector3(81.7, 16.6, 20))
 		_s.request_reset(xf)
 		_s.ticked.connect(_on_ticked)
 		return false
@@ -99,7 +99,7 @@ func _process(_delta: float) -> bool:
 			match _phase:
 				0:
 					if _s.grounded:
-						_kick = 15.0
+						_kick = 30.0
 						_phase = 1
 				1:
 					_in(Vector2.ZERO, 0)
@@ -140,7 +140,7 @@ func _process(_delta: float) -> bool:
 			match _phase:
 				0:
 					if _s.grounded:
-						_kick = 9.0
+						_kick = 18.0
 						_phase = 1
 				1:
 					if _kick == null:
@@ -168,7 +168,7 @@ func _process(_delta: float) -> bool:
 			match _phase:
 				0:
 					if _s.grounded:
-						_kick = 9.0
+						_kick = 18.0
 						_phase = 1
 				1:
 					if _kick == null and _s.global_position.z < 4.2:
@@ -193,7 +193,7 @@ func _process(_delta: float) -> bool:
 			match _phase:
 				0:
 					if _s.global_position.y > 6.4 and _kick == null and _phase_tick == 0:
-						_kick = 11.0
+						_kick = 22.0
 						_phase_tick = 1
 					_in(Vector2.ZERO, G)
 					if _s.is_grinding():
