@@ -37,6 +37,7 @@ godot --path . res://src/main.tscn
 | Brake | LT | S |
 | Powerslide | LT + steer | S + A / D |
 | Jump (hold for higher; tap again in the air for a second jump) | A | Space |
+| Board whack: second jump with the stick tilted (swing the board at the ball) | A + stick | Space + WASD |
 | Boost | RB | Shift or right mouse |
 | Air: pitch / yaw | Left stick | W S / A D |
 | Air: roll (hold, then steer) | LT | Left Ctrl |

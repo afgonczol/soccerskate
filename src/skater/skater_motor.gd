@@ -185,8 +185,12 @@ static func _air(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> voi
 		else:
 			s.jump_hold_left = 0.0
 
-	# Second jump: one extra pop along the board's up, within the window.
-	if s.just_pressed(PlayerInput.JUMP) and s.jumps_used < 2 and s.air_time <= t.second_jump_window:
+	# Second jump: one extra pop along the board's up, within the window. With
+	# the stick tilted it's a board whack instead.
+	if s.just_pressed(PlayerInput.JUMP) and s.jumps_used < 2 and s.air_time <= t.second_jump_window \
+			and inp.steer.length() >= t.whack_stick and s.flip_trick < 0:
+		_board_whack(s, inp, t)
+	elif s.just_pressed(PlayerInput.JUMP) and s.jumps_used < 2 and s.air_time <= t.second_jump_window:
 		var up := s.up()
 		var along := s.velocity.dot(up)
 		if along < 0.0:
@@ -210,8 +214,39 @@ static func _air(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> voi
 	_move_air(s, t, dt)
 
 
+## The rider grabs the board and swings it in the stick's direction, like a
+## Rocket League dodge: a burst of speed that way, no upward pop, and for
+## [member SkaterTuning.whack_time] the swinging board can hit the ball hard
+## (Contacts). Uses up the second jump.
+static func _board_whack(s: Skater, inp: PlayerInput, t: SkaterTuning) -> void:
+	var fwd := heading(s)
+	var right := fwd.cross(Vector3.UP)
+	var dir := (fwd * inp.steer.y + right * inp.steer.x).normalized()
+	s.velocity.y = maxf(s.velocity.y, 0.0)
+	s.velocity += dir * t.whack_dodge_speed
+	# Swing round to face the new direction of travel (forward or fakie,
+	# whichever is closer), so a sideways whack still lands clean.
+	var travel := Vector3(s.velocity.x, 0.0, s.velocity.z)
+	if travel.length() > 1.0:
+		var nose := heading(s)
+		if travel.dot(nose) < 0.0:
+			travel = -travel
+		var turn := atan2(nose.cross(travel).y, nose.dot(travel))
+		s.global_basis = (Basis(Vector3.UP, turn) * s.global_basis).orthonormalized()
+	s.jumps_used = 2
+	s.jump_hold_left = 0.0
+	s.ang_vel = Vector3.ZERO
+	s.whack_left = t.whack_time
+	s.whack_dir = dir
+	s.whack_hit = false
+	TrickSystem.on_whack(s, t)
+
+
 static func _air_rotate(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> void:
 	var stick := inp.steer
+	# Mid-swing the stick picked the whack's direction, not a rotation.
+	if s.is_whacking():
+		stick = Vector2.ZERO
 	var rolling := inp.is_held(PlayerInput.AIR_ROLL)
 	# Local axes: x pitch (stick forward = nose down), y yaw, z roll. Up and
 	# down also pick flip and grab variants, so pitch is damped while one
@@ -290,6 +325,7 @@ static func _land(s: Skater, t: SkaterTuning, contact_normal: Vector3) -> void:
 	s.ang_vel = Vector3.ZERO
 	s.landings += 1
 	s.last_landing_clean = clean
+	s.whack_left = 0.0
 	if c.hit and absf(c.distance) > 0.001:
 		s.move_and_collide(-n * c.distance)
 	TrickSystem.on_land(s, s.input, t, clean)
@@ -426,6 +462,20 @@ static func leave_rail(s: Skater, t: SkaterTuning, jumped: bool, bailed: bool) -
 	elif bailed:
 		s.velocity += side * 1.5
 	TrickSystem.on_rail_exit(s, t, bailed)
+
+
+## Horizontal facing: the nose, or travel if the nose points up or down,
+## or where the deck faces as a last resort.
+static func heading(s: Skater) -> Vector3:
+	var f := s.nose()
+	f.y = 0.0
+	if f.length() < 0.3:
+		f = s.velocity
+		f.y = 0.0
+	if f.length() < 0.01:
+		f = -s.global_basis.y
+		f.y = 0.0
+	return f.normalized() if f.length() > 0.01 else Vector3.FORWARD
 
 
 # --- Surface queries ------------------------------------------------------

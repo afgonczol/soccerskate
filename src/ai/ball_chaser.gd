@@ -1,8 +1,9 @@
 class_name BallChaser
 extends Node
 ## The dumb test bot (docs/DESIGN.md §14, Phase 3): rides at the ball from
-## the side away from the goal it's attacking, boosts on long straights,
-## jumps for high balls and kicks when the ball is in front. Writes the
+## the side away from the goal it's attacking (looping around it when it's
+## on the wrong side), boosts on long straights, jumps for high balls and
+## kicks when the ball is in front and the goal beyond it. Writes the
 ## skater's PlayerInput like any other input source, before each tick loop.
 
 @export var skater: Skater
@@ -33,9 +34,17 @@ static func decide(s: Skater, ball: Ball, goal_z: float) -> Array:
 	var to_goal := attack - bp
 	to_goal.y = 0.0
 	to_goal = to_goal.normalized() if to_goal.length() > 0.1 else Vector3.FORWARD
-	# Come at the ball from behind it, relative to the goal.
-	var target := bp - to_goal * (ball.radius() + 1.5)
+	# Come at the ball from behind it, relative to the goal. From the wrong
+	# side, aim wide of it first instead of driving through it.
 	var pos := s.global_position
+	var target := bp - to_goal * (ball.radius() + 1.5)
+	var from_ball := pos - bp
+	from_ball.y = 0.0
+	if from_ball.dot(to_goal) > -1.0:
+		var side := to_goal.cross(Vector3.UP)
+		if from_ball.dot(side) < 0.0:
+			side = -side
+		target = bp + side * (ball.radius() + 4.0) - to_goal * 3.0
 	var to := target - pos
 	to.y = 0.0
 	var dist := to.length()
@@ -59,6 +68,7 @@ static func decide(s: Skater, ball: Ball, goal_z: float) -> Array:
 	if s.grounded and bp.y > 3.5 and flat < 7.0 and absf(angle) < 0.6:
 		buttons |= PlayerInput.JUMP
 	var gap := to_ball.length() - ball.radius()
-	if gap < 2.0 and absf(angle) < 0.9 and s.prev_buttons & PlayerInput.KICK == 0:
+	if gap < 2.0 and absf(angle) < 0.9 and SkaterMotor.heading(s).dot(to_goal) > 0.5 \
+			and s.prev_buttons & PlayerInput.KICK == 0:
 		buttons |= PlayerInput.KICK
 	return [steer, 1.0, brake, buttons]

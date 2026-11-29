@@ -89,7 +89,7 @@ extends Resource
 ## fraction of a ramp launch's (DESIGN §5).
 @export_range(0.0, 1.0, 0.01) var flat_trick_value: float = 0.25
 ## Boost from landing a 1,000-point combo.
-@export_range(0.0, 100.0, 0.5) var combo_boost_scale: float = 20.0
+@export_range(0.0, 200.0, 0.5) var combo_boost_scale: float = 40.0
 ## How combo score turns into boost: boost = scale × (score / 1000)^this.
 ## Below 1, big combos pay out less per point.
 @export_range(0.1, 1.5, 0.01) var combo_boost_exponent: float = 0.6
@@ -161,3 +161,18 @@ extends Resource
 @export_range(0, 10) var ball_touch_bonus: int = 2
 ## Boost bonus for scoring off your own Ball Touch (a style goal).
 @export_range(0.0, 100.0, 1.0) var style_goal_boost: float = 25.0
+
+@export_group("Board whack")
+## Second jump with the stick tilted at least this far is a board whack
+## instead of a double jump.
+@export_range(0.0, 1.0, 0.05) var whack_stick: float = 0.5
+## Dodge-style burst of speed in the stick's direction (m/s).
+@export_range(0.0, 20.0, 0.1) var whack_dodge_speed: float = 6.0
+## How long the swing lasts (s).
+@export_range(0.05, 1.5, 0.01) var whack_time: float = 0.4
+## The board hits the ball as if the skater were this much faster (m/s).
+@export_range(0.0, 40.0, 0.5) var whack_swing_speed: float = 14.0
+## The board's sweet spot: how far out in the swing direction (m) and how
+## big it is (m).
+@export_range(0.0, 3.0, 0.05) var whack_reach: float = 0.8
+@export_range(0.1, 2.0, 0.05) var whack_radius: float = 0.75

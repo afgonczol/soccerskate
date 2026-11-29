@@ -30,7 +30,7 @@ the ball.
 | Jump & boost | **Rocket League-style**: jump straight from the ground and boost through the air at full strength |
 | Ramp incentive | Tricks from a **flat-ground launch earn much less boost** than tricks launched off a ramp. Boosting off a ramp is fine |
 | Boost tank | **No hard cap.** Linear up to 100, then **logarithmic** (diminishing returns) |
-| Ball interaction | Body hits plus a kick button |
+| Ball interaction | Body hits, a **board whack** on the second jump (RL-style dodge with the board), and a kick button |
 | Tricks | Arcade combos: flip, grab, and grind buttons with direction variants, plus manuals to link combos |
 | Player contact | Bumps always on; fast/boosted hits cause **very quick knockdowns** (back up on the spot in ~0.5 s) |
 | Bails | A bad landing **loses the combo's boost only**. You keep riding with no ragdoll or downtime |
@@ -91,6 +91,16 @@ That trade-off is the game's strategic layer.
   Works anywhere, including flat ground.
 - **Second jump**: one extra pop in the air within ~1.5 s of leaving the
   ground, like the cars' double jump.
+- **Board whack** (second jump with the stick tilted, added after the first
+  playtest): the rider grabs the board by the tail and swings it in the
+  stick's direction, like a Rocket League dodge that uses the board. It
+  gives a 6 m/s burst that way with no upward pop, and turns the board to
+  face the new direction of travel (forward or fakie), so a side whack
+  still lands clean. For 0.4 s the board's sweet spot (0.8 m out in the
+  swing direction, 0.75 m radius) hits the ball once, as if the skater were
+  moving 14 m/s faster. Air control is off mid-swing. A whack hit in the
+  air is a Ball Touch. Landing mid-swing is fine. A neutral second jump is
+  still a plain double jump.
 - **Air boost at full strength**: the thrusters push you where the board's
   nose points. Jump plus boost from flat ground lets you fly straight at the
   ball.
@@ -141,8 +151,8 @@ Trick names are standard skating vocabulary. Tricks are data files
   spamming one trick.
 - **Clean landing** turns the combo score into boost. The conversion flattens
   out for very big scores, because the multiplier makes scores grow very
-  fast: a single trick gives a little, a decent combo about a quarter tank, a
-  huge combo a full tank or more.
+  fast: a single trick gives a little, a decent combo about half a tank, a
+  huge combo two tanks' worth or more (doubled after the first playtest).
 - **Bail** (bad landing or failed balance meter): combo lost, no boost. You
   keep rolling.
 - **Style goal**: scoring off a Ball Touch mid-combo gets a banner and a
@@ -172,8 +182,9 @@ Trick names are standard skating vocabulary. Tricks are data files
   slightly off center and grows less stable the longer you hold. The stick
   (left/right on grinds, up/down on manuals) pushes it; counter by pressing
   against the lean. Past either end is a bail.
-- **Boost conversion**: `boost = 20 × (score / 1000)^0.6`. A single ramp
-  kickflip pays ~5, a kickflip + 50-50 + grab line ~23, a 20,000 combo ~120.
+- **Boost conversion**: `boost = 40 × (score / 1000)^0.6` (doubled from 20
+  after the first playtest). A single ramp kickflip pays ~10, a kickflip +
+  50-50 + grab line ~45, a 20,000 combo ~240 before the overcharge curve.
 - **Repeat penalty** counts the same trick earlier in the combo and in
   combos banked within the last 5 s. Spins frontside and backside are
   different tricks.
@@ -209,16 +220,34 @@ Trick names are standard skating vocabulary. Tricks are data files
   air (volleys). A mid-combo kick counts as a Ball Touch trick.
 - Goal is scored when the ball fully crosses the goal line.
 
-*Built as (Phase 3):* `Ball` is a CharacterBody3D moved with
-`move_and_collide` (radius 1 m, gravity 9 m/s², bounce 0.62 off concrete
-and 0.5 off the fence). Impacts under 3 m/s don't bounce, so it rolls up
-the curved transitions instead of hopping off each facet. A skater's body
-is a capsule along the board's up (0.35–1.45 m, radius 0.45). A body hit
-bounces the ball off it (restitution 0.4) and adds a punch of 0.55× the
-closing speed (at least 2 m/s) from the skater's center toward the ball's
-center: a 20 m/s hit sends a resting ball off at ~37 m/s. The kick connects
-up to 0.15 s after the press, reaching 1.4 m past the body. Its power is
-17 m/s + 0.75× skater speed with 18° of lift. Stick left/right turns it up
+*Built as (Phase 3, Rocket League numbers after the first playtest):*
+`Ball` is a CharacterBody3D moved with `move_and_collide` (radius 1 m).
+Its constants are Rocket League's, converted to meters:
+- gravity 6.5 m/s² and air drag 0.03/s;
+- top speed 60 m/s;
+- restitution 0.6 (0.5 off the fence);
+- surface friction μ 0.285 with slip limit 2.0, which turns sliding into
+  spin (up to 6 rad/s) and spin into a sideways kick on the bounce, so
+  backspin checks a bounce and topspin runs on.
+
+Impacts under 3 m/s don't bounce, so it rolls up the curved transitions
+instead of hopping off each facet.
+
+A skater's body is a capsule along the board's up (0.35–1.45 m, radius
+0.45). Hits use Rocket League's car-ball model:
+- the skater is 6× the ball's mass, so along the contact normal (no
+  bounce) the ball takes about 6/7 of the closing speed and the skater
+  loses the rest;
+- on first contact only, the ball also gets a punch of relative speed ×
+  0.65 (slow) → 0.55 (23 m/s) → 0.30 (46 m/s and up), aimed from the
+  skater's center to the ball's;
+- that punch is flattened vertically (×0.35) and keeps 65% of its
+  along-the-nose part, so hits drive the ball low and hard.
+
+A 23 m/s hit sends a resting ball off at ~33 m/s. The kick connects up to
+0.15 s after the press, reaching 1.4 m past the body. Its power is
+17 m/s + 0.75× skater speed with 10° of lift (18° flew over the goal once
+gravity dropped). Stick left/right turns it up
 to 40°; in the air, stick up/down adds or removes up to 20° of lift (on the
 ground, a keyboard's W would otherwise loft every kick). All numbers are in
 `BallTuning` (F1).
@@ -548,9 +577,9 @@ rather than retrofitted.
 **Resolved**
 1. **Ball vs. ramps**: the ball rolls over low, rounded features and passes
    through rails and other thin features.
-2. **Dodge on the second jump**: no dodge for now. The kick covers power
-   hits, and stick + button is already trick selection. Revisit after
-   Phase 3.
+2. **Dodge on the second jump**: revisited after the first playtest. A
+   tilted second jump is a board whack: an RL-style dodge where the rider
+   swings the board at the ball (§4). The kick stays as the easy option.
 3. **Riding above the coping**: not allowed. The fence isn't rideable.
 4. **What changes between levels**: same field size, goals, and bowl walls
    everywhere; levels vary trick features and scenery.
@@ -578,18 +607,20 @@ rather than retrofitted.
 | Skater gravity | ~15 m/s² | higher than real for snappy arcade feel |
 | Gravity along ramps | ~6 m/s² | the ramp assist |
 | Air rotation | pitch 5, yaw 4.5, roll 5.5 rad/s | reached in ~0.2 s, damps the same way |
-| Ball gravity | ~0.6× skater | floaty |
+| Ball gravity | 6.5 m/s² | Rocket League's ball; skaters stay at 15 |
 | Ball diameter | ~2 m | |
-| Ball max speed | ~40 m/s | scaled with skater speeds; tune in Phase 3 |
+| Ball max speed | 60 m/s | Rocket League |
+| Ball bounce / friction | restitution 0.6, μ 0.285, max spin 6 rad/s | Rocket League |
 | Bowl wall height / ceiling | ~6 m / ~32 m | wall has vert section + coping |
 | Clean landing tolerance | ~40° board tilt, ~45° heading | forgiving |
-| Combo → boost | 20 × (score / 1000)^0.6 | flattens big combos |
+| Combo → boost | 40 × (score / 1000)^0.6 | flattens big combos; doubled after playtest 1 |
 | Repeat penalty | ×1, ×0.75, ×0.5, ×0.25, ×0.1 | window 5 s |
 | Grind snap | 1 m, from ≥ 3 m/s along the rail | |
 | Trick pitch damping | 20% | while a flip/grab plays |
 | Kick cooldown | ~0.5 s | window 0.15 s, reach 1.4 m |
-| Kick power | 17 m/s + 0.75 × skater speed | 18° lift |
-| Body hit punch | 0.55 × closing speed, ≥ 2 m/s | ball restitution 0.4 off bodies |
+| Kick power | 17 m/s + 0.75 × skater speed | 10° lift |
+| Body hit | mass 6:1, punch 0.65→0.55→0.30 × relative speed | Rocket League's extra impulse; ×0.35 vertical |
+| Board whack | +6 m/s dodge, hits as if +14 m/s, 0.4 s | second jump with the stick tilted |
 | Knockdown threshold | ~24 m/s closing speed | roughly "boosting" |
 | Knockdown get-up / immunity | ~0.5 s / ~1 s | get-up ≤ 1 s |
 | Match length | 5 min | golden-goal overtime |
