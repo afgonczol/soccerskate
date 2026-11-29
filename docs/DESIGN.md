@@ -1,7 +1,7 @@
 # Goal Kickflip: Design & Technical Plan
 
-> Status: **draft v0.5** (planning, nothing built yet). "Goal Kickflip" is the
-> working title. Every number in this doc is a starting guess, to be tuned in
+> Status: **draft v0.6** (Phase 0 built: project, tick loop, greybox arena,
+> tuning panel, tests). "Goal Kickflip" is the working title. Every number in this doc is a starting guess, to be tuned in
 > playtests.
 
 ## 1. Pitch
@@ -21,7 +21,7 @@ the ball.
 |---|---|
 | Working title | **Goal Kickflip** |
 | Platform | PC (Windows first; Linux is cheap to add with Godot) |
-| Engine | Godot 4 (latest stable, version pinned in the project), GDScript with static typing |
+| Engine | Godot 4, pinned to **4.7.2**, GDScript with static typing |
 | Team size | 1v1, 2v2, **up to 3v3** |
 | Multiplayer | Online with friends (one player hosts), local split-screen, bots. **No** public matchmaking or dedicated servers |
 | Jump & boost | **Rocket League-style**: jump straight from the ground and boost through the air at full strength |
@@ -311,7 +311,8 @@ the numbers, and an in-game debug panel edits them live while playing. Most
 - [netfox](https://github.com/foxssake/netfox): rollback/prediction netcode
   framework for Godot.
 - GodotSteam (Phase 6): Steam lobbies, friend invites, NAT relay.
-- GUT or gdUnit4: automated tests.
+- [GUT](https://github.com/bitwes/Gut): automated tests (unit + headless
+  simulation), also run by GitHub Actions on every push and PR.
 
 **Planned layout**
 ```
@@ -386,11 +387,9 @@ docs/              this file
   Feel and fun can only be judged by playing, so your feedback drives the
   tuning.
 - Optional: GitHub Actions runs the headless tests on every push.
-- **Where Godot runs**: on your laptop, connected to this session through
-  Remote Control, so I can run the editor, tests, and the game there. (This
-  cloud environment can't download Godot or netfox from github.com under
-  its current network policy. Allowing github.com later would also let me
-  run headless tests in the cloud.)
+- **Where Godot runs**: on your laptop (Godot 4.7.2), where I can run the
+  headless tests and also launch the game with rendering to capture
+  screenshots (`tools/capture.gd`) to check visuals.
 
 ## 16. Roadmap
 

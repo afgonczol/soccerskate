@@ -1,0 +1,12 @@
+# Godot 4
+.godot/
+/android/
+*.tmp
+
+# Exports
+/build/
+/export/
+
+# GUT
+.gut_editor_config.json
+.gut_editor_shortcuts.cfg

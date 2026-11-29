@@ -1,0 +1,29 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://src/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://src/arena/levels/urban_lot.tscn" id="2_level"]
+[ext_resource type="PackedScene" path="res://src/skater/skater.tscn" id="3_skater"]
+[ext_resource type="Script" path="res://src/presentation/chase_camera.gd" id="4_camera"]
+[ext_resource type="Script" path="res://src/ui/tuning_panel.gd" id="5_tuning"]
+[ext_resource type="Script" path="res://src/ui/debug_hud.gd" id="6_hud"]
+[ext_resource type="Resource" path="res://data/tuning/skater_default.tres" id="7_tuning_res"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="UrbanLot" parent="." instance=ExtResource("2_level")]
+
+[node name="Skater" parent="." instance=ExtResource("3_skater")]
+
+[node name="ChaseCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target")]
+current = true
+script = ExtResource("4_camera")
+target = NodePath("../Skater")
+
+[node name="TuningPanel" type="CanvasLayer" parent="."]
+script = ExtResource("5_tuning")
+targets = Array[Resource]([ExtResource("7_tuning_res")])
+
+[node name="DebugHud" type="CanvasLayer" parent="." node_paths=PackedStringArray("skater")]
+script = ExtResource("6_hud")
+skater = NodePath("../Skater")
