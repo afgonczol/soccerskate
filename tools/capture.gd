@@ -8,6 +8,8 @@ extends SceneTree
 ##       --push=1 --steer=0.3 --buttons=32
 ##
 ## Writes <out>_<frame>.png for each listed frame, then quits.
+## --cam=x,y,z --look=x,y,z swaps in a fixed camera (for checking scenery);
+## --hud=0 hides the CanvasLayers.
 ## (Untyped on purpose: --script compiles before autoloads exist.)
 
 var _args := {}
@@ -24,6 +26,22 @@ func _initialize() -> void:
 		_frames.append(int(f))
 	_main = load(_args.get("scene", "res://src/main.tscn")).instantiate()
 	root.add_child(_main)
+	if _args.has("cam"):
+		var cam := Camera3D.new()
+		cam.fov = float(_args.get("fov", "70"))
+		cam.far = 2000.0
+		_main.add_child(cam)
+		cam.look_at_from_position(_vec(_args["cam"]), _vec(_args.get("look", "0,0,0")), Vector3.UP)
+		cam.make_current()
+	if _args.get("hud", "1") == "0":
+		for child in _main.get_children():
+			if child is CanvasLayer:
+				child.visible = false
+
+
+func _vec(s: String) -> Vector3:
+	var p := s.split(",")
+	return Vector3(float(p[0]), float(p[1]), float(p[2]))
 
 
 func _process(_delta: float) -> bool:
@@ -40,5 +58,5 @@ func _process(_delta: float) -> bool:
 		var img := root.get_texture().get_image()
 		var path := "%s_%d.png" % [_args.get("out", "user://capture"), _frame]
 		img.save_png(path)
-		print("saved ", path)
+		print("saved ", path, "  fps ", Engine.get_frames_per_second())
 	return _frame >= _frames.max()

@@ -1,7 +1,7 @@
 @tool
 class_name RampPiece
 extends Node3D
-## A modular greybox trick feature: a 2D profile extruded across a width.
+## A modular concrete trick feature: a 2D profile extruded across a width.
 ## The riding surface is tagged RAMP; sides and backs are WALL (not
 ## rideable). Riding toward -Z goes up the ramp.
 
@@ -58,6 +58,8 @@ func build() -> void:
 	var profile := _profile()
 	_build_surface(profile)
 	_build_walls(profile)
+	if shape == Shape.KICKER:
+		_build_lip(profile)
 
 
 ## Riding surface as (z, height, normal_z, normal_y) points, from the start
@@ -85,17 +87,28 @@ func _build_surface(profile: Array[Vector4]) -> void:
 	var body := _body("Surface", Surface.Kind.RAMP)
 	var mesh := Geo.TriMesh.new()
 	var hw := width * 0.5
+	var v := 0.0
 	for i in profile.size() - 1:
 		var p0 := profile[i]
 		var p1 := profile[i + 1]
+		var v1 := v + Vector2(p0.x, p0.y).distance_to(Vector2(p1.x, p1.y))
 		var n0 := Vector3(0, p0.w, p0.z)
 		var n1 := Vector3(0, p1.w, p1.z)
 		var a := Vector3(-hw, p0.y, p0.x)
 		var b := Vector3(hw, p0.y, p0.x)
 		var c := Vector3(hw, p1.y, p1.x)
 		var d := Vector3(-hw, p1.y, p1.x)
-		mesh.add_quad(a, b, c, d, n0, n0, n1, n1)
-	mesh.build(body, _material(), true)
+		mesh.add_quad(a, b, c, d, n0, n0, n1, n1,
+				Vector2(-hw, v), Vector2(hw, v), Vector2(hw, v1), Vector2(-hw, v1))
+		v = v1
+	var mat := _material(Color(0.64, 0.63, 0.6))
+	if shape == Shape.KICKER:
+		# Yellow safety paint along the lip.
+		mat.set_shader_parameter(&"edge_v", v - 0.14)
+		mat.set_shader_parameter(&"edge_width", 0.26)
+	else:
+		mat.set_shader_parameter(&"joint_spacing", Vector2(0.0, 2.0))
+	mesh.build(body, mat, true)
 
 
 func _build_walls(profile: Array[Vector4]) -> void:
@@ -112,7 +125,8 @@ func _build_walls(profile: Array[Vector4]) -> void:
 			var b := Vector3(x, p0.y, p0.x)
 			var c := Vector3(x, p1.y, p1.x)
 			var d := Vector3(x, 0, p1.x)
-			mesh.add_quad(a, b, c, d, n, n, n, n)
+			mesh.add_quad(a, b, c, d, n, n, n, n,
+					Vector2(p0.x, 0), Vector2(p0.x, p0.y), Vector2(p1.x, p1.y), Vector2(p1.x, 0))
 	var last := profile[profile.size() - 1]
 	if last.y > 0.01:
 		# Vertical back behind the kicker's lip.
@@ -121,17 +135,37 @@ func _build_walls(profile: Array[Vector4]) -> void:
 		var b := Vector3(hw, 0, last.x)
 		var c := Vector3(hw, last.y, last.x)
 		var d := Vector3(-hw, last.y, last.x)
-		mesh.add_quad(a, b, c, d, n, n, n, n)
+		mesh.add_quad(a, b, c, d, n, n, n, n,
+				Vector2(-hw, 0), Vector2(hw, 0), Vector2(hw, last.y), Vector2(-hw, last.y))
 	if mesh.is_empty():
 		body.free()
 		return
-	mesh.build(body, _material(), true)
+	mesh.build(body, _material(Color(0.52, 0.51, 0.49)), true)
 
 
-func _material() -> ShaderMaterial:
+## Steel angle along the kicker's lip (visual only).
+func _build_lip(profile: Array[Vector4]) -> void:
+	var last := profile[profile.size() - 1]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Geo.add_box(st, Transform3D(Basis.IDENTITY, Vector3(0, last.y - 0.02, last.x + 0.025)),
+			Vector3(width + 0.04, 0.05, 0.05))
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.55, 0.57, 0.6)
+	mat.metallic = 0.85
+	mat.roughness = 0.35
+	st.set_material(mat)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.set_meta(ArenaBuilder.GENERATED_META, true)
+	add_child(mi)
+
+
+func _material(color: Color) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://src/arena/greybox.gdshader")
-	mat.set_shader_parameter(&"base_color", Color(0.72, 0.7, 0.66))
+	mat.shader = ArenaBuilder.CONCRETE
+	mat.set_shader_parameter(&"base_color", color)
+	mat.set_shader_parameter(&"joint_spacing", Vector2.ZERO)
 	return mat
 
 

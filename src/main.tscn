@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://src/arena/levels/urban_lot.tscn" id="2_level"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://src/ui/tuning_panel.gd" id="5_tuning"]
 [ext_resource type="Script" path="res://src/ui/debug_hud.gd" id="6_hud"]
 [ext_resource type="Resource" path="res://data/tuning/skater_default.tres" id="7_tuning_res"]
+[ext_resource type="Script" path="res://src/ui/boost_meter.gd" id="8_boost"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -23,6 +24,10 @@ target = NodePath("../Skater")
 [node name="TuningPanel" type="CanvasLayer" parent="."]
 script = ExtResource("5_tuning")
 targets = Array[Resource]([ExtResource("7_tuning_res")])
+
+[node name="BoostMeter" type="CanvasLayer" parent="." node_paths=PackedStringArray("skater")]
+script = ExtResource("8_boost")
+skater = NodePath("../Skater")
 
 [node name="DebugHud" type="CanvasLayer" parent="." node_paths=PackedStringArray("skater")]
 script = ExtResource("6_hud")

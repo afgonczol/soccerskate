@@ -1,8 +1,8 @@
 # Goal Kickflip: Design & Technical Plan
 
-> Status: **draft v0.7** (Phases 0–1 built: project, tick loop, greybox
+> Status: **draft v0.8** (Phases 0–1 built: project, tick loop, greybox
 > arena, tuning panel, tests; skate feel, ramps, air control, netcode sync
-> spike). "Goal Kickflip" is the working title. Every number in this doc is a starting guess, to be tuned in
+> spike. A first look pass from Phase 7 came early: §8, §11). "Goal Kickflip" is the working title. Every number in this doc is a starting guess, to be tuned in
 > playtests.
 
 ## 1. Pitch
@@ -207,6 +207,14 @@ All levels share the same field size, goals, and bowl walls, so matches
 stay fair and skills carry over. Levels differ in their trick features and
 scenery.
 
+*Built as (first look pass):* the bowl is **sunk into a city block**, so
+street level is at the coping. Around the deck: a paved plaza with
+stepped bleachers on both sidelines (team-colored seats and a ~1,800-fan
+crowd), big screens behind each goal, floodlight towers at the corners;
+then a ring road, a row of brick walk-ups with fire escapes, water towers
+and rooftop billboards, and glass towers and a hazy skyline behind. All of
+it is generated from a seed by `UrbanScenery`, with no colliders.
+
 **Layout**
 
 - **Floor** ~82 × 102 m wall to wall, the same footprint as a Rocket League
@@ -293,6 +301,20 @@ playtests. A fallback is an "auto-grind" assist option.
   scale with the boost earned, an overcharge glow, knockdown impacts.
 - **Asset path**: greybox (capsules and boxes) → free CC0 packs (e.g. Kenney,
   Quaternius) → custom art only if we want it.
+- *Built so far (first look pass, all procedural, no downloaded assets):*
+  shader concrete (pours, saw-cut joints, grime, rubber marks, team-colored
+  pool tiles under the coping), painted field markings, a painted noon sky
+  with clouds, chain-link cage with stadium netting above, graffiti decals
+  in team colors, a stylized rider (procedural pose: crouch on landings,
+  lean into carves, tuck in the air) on a deck with kicktails and rocket
+  nozzles, boost flames, exhaust and trail, landing and powerslide dust,
+  and a boost gauge.
+- **Performance budget** (Intel iGPU laptop at 1600×900, on battery): the
+  scene costs ~14 ms of GPU per frame, against ~11 ms for the greybox.
+  Measured costs that led to cuts: glow ~9.5 ms, SSAO ~6 ms, an omni light
+  ~5 ms even at zero energy (the boost light is only on while boosting),
+  SMAA ~2.4 ms over FXAA, and a 4096 shadow map with higher soft-shadow
+  quality ~6 ms. Revisit with a graphics setting for stronger GPUs.
 - Audio comes later: wheel roll by surface, pop/flip/grind sounds, boost
   thrusters, crowd, outdoor city ambience, music.
 
@@ -457,7 +479,9 @@ rather than retrofitted.
    everywhere; levels vary trick features and scenery.
 
 **Placeholders (decide during the art pass, Phase 7)**
-5. **Team colors**: two placeholder colors until the art pass.
+5. **Team colors**: two placeholder colors until the art pass. They live
+   in two places that must match: the `team_a_color` / `team_b_color` shader
+   globals in `project.godot` and `Palette` in `src/presentation/`.
 6. **Character customization**: color choices only to start; more
    cosmetics are a backlog extra.
 

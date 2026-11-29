@@ -1,10 +1,12 @@
 class_name DebugHud
 extends CanvasLayer
 ## Debug readout (F3): frame rate, tick, and the watched skater's state.
+## Hidden at start; a short key hint shows instead and fades out.
 
 @export var skater: Skater
 
 var _label: Label
+var _hint: Label
 
 
 func _ready() -> void:
@@ -14,6 +16,22 @@ func _ready() -> void:
 	_label.add_theme_color_override(&"font_outline_color", Color.BLACK)
 	_label.add_theme_constant_override(&"outline_size", 4)
 	add_child(_label)
+	visible = false
+
+	# The hint lives on its own layer so it shows while the readout is hidden.
+	var hint_layer := CanvasLayer.new()
+	hint_layer.layer = layer
+	add_sibling.call_deferred(hint_layer)
+	_hint = Label.new()
+	_hint.text = "F1 tuning   F3 debug   R reset"
+	_hint.position = Vector2(16, 12)
+	_hint.add_theme_color_override(&"font_color", Color(1, 1, 1, 0.85))
+	_hint.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.6))
+	_hint.add_theme_constant_override(&"outline_size", 4)
+	hint_layer.add_child(_hint)
+	var fade := _hint.create_tween()
+	fade.tween_interval(6.0)
+	fade.tween_property(_hint, ^"modulate:a", 0.0, 1.5)
 
 
 func _unhandled_input(event: InputEvent) -> void:
