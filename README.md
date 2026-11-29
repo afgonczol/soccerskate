@@ -60,8 +60,8 @@ tilted more than 40° or sideways more than 45°, mid-flip, or while still grabb
 you keep rolling but lose the combo. Balance meters tip over faster the longer you hold a
 grind or manual; push the stick against the lean.
 
-The tuning panel (F1) edits the skater's numbers live while you ride. **Save** writes them
-back to `data/tuning/skater_default.tres`, so you can commit tuning you like.
+The tuning panel (F1) edits the skater's and the ball's numbers live while you ride. **Save** writes them
+back to `data/tuning/skater_default.tres` and `ball_default.tres`, so you can commit tuning you like.
 
 ## Tests
 
