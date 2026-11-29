@@ -12,6 +12,7 @@ const BoostFx := preload("res://src/presentation/boost_fx.gd")
 ## Render layer for skater meshes, so decals (graffiti) skip them.
 const LAYER_SKATER := 1 << 1
 
+## Set from the skater's team when it has one.
 @export var team_color: Color = Palette.TEAM_A
 @export var skin_color: Color = Color(0.86, 0.64, 0.48)
 @export var pants_color: Color = Color(0.15, 0.17, 0.23)
@@ -74,6 +75,8 @@ var _time := 0.0
 
 func _ready() -> void:
 	_skater = get_parent() as Skater
+	if _skater:
+		team_color = Palette.team_color(_skater.team)
 	_board = Node3D.new()
 	_board.name = "Board"
 	add_child(_board)
@@ -453,6 +456,13 @@ func _update_pose(delta: float) -> void:
 		_board.transform = _board.transform.interpolate_with(board_target, 1.0 - exp(-16.0 * delta))
 	_visual_yaw = lerp_angle(_visual_yaw, yaw_target, 1.0 - exp(-14.0 * delta))
 	transform = Transform3D(Basis(Vector3.UP, _visual_yaw), Vector3.ZERO)
+	if s.is_knocked_down():
+		# Knocked off the board: a tumble about the body's middle (visual
+		# only, DESIGN §7).
+		var p := 1.0 - s.knocked_left / maxf(s.tuning.knockdown_time, 0.01)
+		var center := Vector3(0, 0.8, 0)
+		var r := Basis(Vector3(0, 0, 1), -p * TAU) * Basis(Vector3.RIGHT, sin(p * PI) * 0.6)
+		transform = Transform3D(r, center - r * center + Vector3.UP * 0.5 * sin(p * PI))
 	var board := _board.transform
 
 	# Hips, leaning into the turn and back on a powerslide.

@@ -5,7 +5,7 @@ shader_type spatial;
 
 uniform vec4 shell_color : source_color = vec4(0.95, 0.95, 0.93, 1.0);
 uniform vec4 patch_color : source_color = vec4(0.13, 0.14, 0.17, 1.0);
-uniform float patch_size = 0.9;
+uniform float patch_size = 0.94;
 
 varying vec3 obj_normal;
 

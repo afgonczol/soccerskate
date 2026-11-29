@@ -35,6 +35,8 @@ func _initialize() -> void:
 		var kv := arg.trim_prefix("--").split("=", true, 1)
 		_args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	_main = load("res://src/main.tscn").instantiate()
+	# No kickoff countdown: ride straight away.
+	_main.get_node("Match").kickoff_time = 0.0
 	root.add_child(_main)
 	if _args.has("near"):
 		_cam = Camera3D.new()
@@ -60,7 +62,7 @@ func _in(steer, buttons) -> void:
 func _process(_delta: float) -> bool:
 	_frame += 1
 	if _frame == 3:
-		_s = _main.get_node("Skater")
+		_s = _main.get_node("P1")
 		_s.input.source = 1  # EXTERNAL
 		var line = _args.get("line", "kicker")
 		var xf := Transform3D.IDENTITY

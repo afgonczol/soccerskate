@@ -1,9 +1,10 @@
 # Goal Kickflip: Design & Technical Plan
 
-> Status: **draft v0.9** (Phases 0–2 built: project, tick loop, greybox
+> Status: **draft v0.10** (Phases 0–3 built: project, tick loop, greybox
 > arena, tuning panel, tests; skate feel, ramps, air control, netcode sync
-> spike; tricks, grinds, manuals, combos and the boost loop. A first look
-> pass from Phase 7 came early: §8, §11). "Goal Kickflip" is the working title. Every number in this doc is a starting guess, to be tuned in
+> spike; tricks, grinds, manuals, combos and the boost loop; ball, goals,
+> kick, bumps and knockdowns, match rules, split-screen 1v1 and a test bot.
+> A first look pass from Phase 7 came early: §8, §11). "Goal Kickflip" is the working title. Every number in this doc is a starting guess, to be tuned in
 > playtests.
 
 ## 1. Pitch
@@ -208,6 +209,20 @@ Trick names are standard skating vocabulary. Tricks are data files
   air (volleys). A mid-combo kick counts as a Ball Touch trick.
 - Goal is scored when the ball fully crosses the goal line.
 
+*Built as (Phase 3):* `Ball` is a CharacterBody3D moved with
+`move_and_collide` (radius 1 m, gravity 9 m/s², bounce 0.62 off concrete
+and 0.5 off the fence). Impacts under 3 m/s don't bounce, so it rolls up
+the curved transitions instead of hopping off each facet. A skater's body
+is a capsule along the board's up (0.35–1.45 m, radius 0.45). A body hit
+bounces the ball off it (restitution 0.4) and adds a punch of 0.55× the
+closing speed (at least 2 m/s) from the skater's center toward the ball's
+center: a 20 m/s hit sends a resting ball off at ~37 m/s. The kick connects
+up to 0.15 s after the press, reaching 1.4 m past the body. Its power is
+17 m/s + 0.75× skater speed with 18° of lift. Stick left/right turns it up
+to 40°; in the air, stick up/down adds or removes up to 20° of lift (on the
+ground, a keyboard's W would otherwise loft every kick). All numbers are in
+`BallTuning` (F1).
+
 ## 7. Player contact
 
 - **Bumps**: skaters collide and push each other based on relative speed.
@@ -220,6 +235,12 @@ Trick names are standard skating vocabulary. Tricks are data files
 - The tumble is **visual only**. While knocked down, the player doesn't
   affect the ball. This keeps it simple and fair online.
 
+*Built as (Phase 3):* bumps trade speed along the line between the two
+bodies (restitution 0.3). At 24 m/s closing speed or more, whoever was
+moving into the hit less goes down: they lose the combo and slide to a stop
+in the hit's direction (18 m/s²), with no control for 0.5 s and then 1 s of
+immunity. Grounded skaters keep only the part of a bump along their nose,
+since wheels kill sideways motion.
 ## 8. Arena (v1: Urban Lot, sized for 3v3)
 
 **First level: Urban Lot at noon.** A concrete skatepark built into a lot
@@ -262,6 +283,10 @@ it is generated from a seed by `UrbanScenery`, with no colliders.
   corners, good for carving lines.
 - **Goals** are set into the end walls at floor level (~14 × 6 m). The wall
   above the goal is still rideable.
+  *Built as:* 14 × 4.5 m mouths cut through the transition, so the vert and
+  coping above stay. Each goal is a 4 m deep box with a rideable floor and
+  glowing trim in the defending team's color. Caps close the cut ends of
+  the transition.
 - **Sideline trick zones**: kickers, ledges, rails, and a spine near
   midfield on each side. These are where you farm combos, close to the
   action but out of the main ball lanes.
@@ -289,6 +314,18 @@ it is generated from a seed by `UrbanScenery`, with no colliders.
 - **Later modes**: Freeskate (no ball, trick practice), Trick Attack (score
   contest), Training (ball and aerial drills).
 
+*Built as (Phase 3):* `SoccerMatch` ticks after the skaters and the ball and
+holds the score, clock, phase (kickoff, playing, goal, ended), overtime
+flag and style-goal result, all as rollback state. Kickoff spots are 29 m
+from midfield, 10 m apart, mirror-symmetric. On a goal the ball explodes
+and everyone can keep riding for 3 s. When the clock runs out tied, golden
+goal starts: the clock counts up and the next goal wins. Ball Touch is a
+trick worth 250 that also counts as 2 extra tricks in the multiplier.
+Scoring within 3 s of your own Ball Touch is a style goal, worth +25
+boost. The main scene is a local 1v1: you against the test bot, or
+split-screen with F4. Split-screen uses top/bottom views, each with its
+own camera, HUD and input device: two joypads, or keyboard plus a joypad.
+
 ## 10. Controls (first draft, all rebindable)
 
 | Action | Controller (Xbox layout) | Keyboard + mouse |
@@ -302,7 +339,7 @@ it is generated from a seed by `UrbanScenery`, with no colliders.
 | Flip trick (+ stick direction) | X | Q (+ WASD) |
 | Grab trick (+ stick direction, hold) | Y | E (+ WASD) |
 | Grind (hold near a rail) / manual (hold on landing) | B | F |
-| Kick | LB | Left mouse |
+| Kick (stick aims) | LB | Left mouse |
 | Boost | RB | Shift or right mouse |
 | Camera / ball cam toggle | Right stick / R3 | Mouse / C |
 
@@ -446,6 +483,11 @@ docs/              this file
 - **Difficulty** comes from reaction delay, aim error, aerial ability,
   trick risk-taking, and boost discipline.
 - A dumb ball-chaser bot comes early (Phase 3) just for testing.
+  *Built as:* `BallChaser.decide()` is a pure function of state. It steers
+  for a point behind the ball (relative to the goal it's attacking),
+  powerslides when facing away, boosts on long straights, jumps for high
+  balls and kicks when the ball is in reach. It scores on an empty net in
+  a few seconds.
 
 ## 15. How we'll work & test
 
@@ -545,7 +587,9 @@ rather than retrofitted.
 | Repeat penalty | ×1, ×0.75, ×0.5, ×0.25, ×0.1 | window 5 s |
 | Grind snap | 1 m, from ≥ 3 m/s along the rail | |
 | Trick pitch damping | 20% | while a flip/grab plays |
-| Kick cooldown | ~0.5 s | |
+| Kick cooldown | ~0.5 s | window 0.15 s, reach 1.4 m |
+| Kick power | 17 m/s + 0.75 × skater speed | 18° lift |
+| Body hit punch | 0.55 × closing speed, ≥ 2 m/s | ball restitution 0.4 off bodies |
 | Knockdown threshold | ~24 m/s closing speed | roughly "boosting" |
 | Knockdown get-up / immunity | ~0.5 s / ~1 s | get-up ≤ 1 s |
 | Match length | 5 min | golden-goal overtime |

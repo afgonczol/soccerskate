@@ -3,37 +3,43 @@
 [ext_resource type="Script" path="res://src/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://src/arena/levels/urban_lot.tscn" id="2_level"]
 [ext_resource type="PackedScene" path="res://src/skater/skater.tscn" id="3_skater"]
-[ext_resource type="Script" path="res://src/presentation/chase_camera.gd" id="4_camera"]
+[ext_resource type="PackedScene" path="res://src/ball/ball.tscn" id="4_ball"]
 [ext_resource type="Script" path="res://src/ui/tuning_panel.gd" id="5_tuning"]
 [ext_resource type="Script" path="res://src/ui/debug_hud.gd" id="6_hud"]
 [ext_resource type="Resource" path="res://data/tuning/skater_default.tres" id="7_tuning_res"]
-[ext_resource type="Script" path="res://src/ui/boost_meter.gd" id="8_boost"]
-[ext_resource type="Script" path="res://src/ui/combo_hud.gd" id="9_combo"]
+[ext_resource type="Resource" path="res://data/tuning/ball_default.tres" id="8_ball_tuning"]
+[ext_resource type="Script" path="res://src/match/soccer_match.gd" id="9_match"]
+[ext_resource type="Script" path="res://addons/netfox/rollback/rollback-synchronizer.gd" id="10_rbs"]
+[ext_resource type="Script" path="res://src/presentation/goal_fx.gd" id="11_goalfx"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
 
 [node name="UrbanLot" parent="." instance=ExtResource("2_level")]
 
-[node name="Skater" parent="." instance=ExtResource("3_skater")]
+[node name="P1" parent="." instance=ExtResource("3_skater")]
 
-[node name="ChaseCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target")]
-current = true
-script = ExtResource("4_camera")
-target = NodePath("../Skater")
+[node name="P2" parent="." instance=ExtResource("3_skater")]
+team = 1
+
+[node name="Ball" parent="." instance=ExtResource("4_ball")]
+
+[node name="Match" type="Node" parent="."]
+script = ExtResource("9_match")
+
+[node name="RollbackSynchronizer" type="Node" parent="Match" node_paths=PackedStringArray("root")]
+script = ExtResource("10_rbs")
+root = NodePath("..")
+
+[node name="GoalFx" type="Node3D" parent="." node_paths=PackedStringArray("soccer", "ball")]
+script = ExtResource("11_goalfx")
+soccer = NodePath("../Match")
+ball = NodePath("../Ball")
 
 [node name="TuningPanel" type="CanvasLayer" parent="."]
 script = ExtResource("5_tuning")
-targets = Array[Resource]([ExtResource("7_tuning_res")])
-
-[node name="BoostMeter" type="CanvasLayer" parent="." node_paths=PackedStringArray("skater")]
-script = ExtResource("8_boost")
-skater = NodePath("../Skater")
-
-[node name="ComboHud" type="CanvasLayer" parent="." node_paths=PackedStringArray("skater")]
-script = ExtResource("9_combo")
-skater = NodePath("../Skater")
+targets = Array[Resource]([ExtResource("7_tuning_res"), ExtResource("8_ball_tuning")])
 
 [node name="DebugHud" type="CanvasLayer" parent="." node_paths=PackedStringArray("skater")]
 script = ExtResource("6_hud")
-skater = NodePath("../Skater")
+skater = NodePath("../P1")

@@ -6,7 +6,9 @@ Rocket League-style soccer, but you're a skateboarder on a rocket-powered board.
 Score goals in an outdoor concrete skatepark, earn boost by landing tricks off ramps, and use
 that boost to fly and launch even higher.
 
-Status: **Phase 2 (tricks & boost loop)**, plus a first look pass. A skater rides the Urban
+Status: **Phase 3 (soccer)**, plus a first look pass. A local 1v1 match: you against a test
+bot, or two players in split-screen. Hit and kick a big floaty ball into goals set into the
+end walls, bump and knock each other down, 5-minute clock with golden-goal overtime. A skater rides the Urban
 Lot, a concrete bowl sunk into a city block with bleachers, big screens and team-colored
 graffiti: carve and powerslide, ride up the bowl walls and launch off the coping, hit kickers
 and humps, jump, double jump, boost and fly with full air control. Flip, grab, spin and
@@ -43,9 +45,15 @@ godot --path . res://src/main.tscn
 | Grind: hold near a rail, ledge edge or coping | B | F |
 | Manual: hold grind as you land, or press it on the ground | B | F |
 | Balance (grinds: left/right, manuals: up/down) | Left stick | WASD |
+| Kick (stick aims; mid-combo it's a Ball Touch) | LB | Left mouse |
+| Ball cam on/off | R3 | C |
 | Look around | Right stick | — |
-| Reset to spawn | Back | R |
+| Restart the match | Back | R |
+| Split-screen 2 players on/off | — | F4 |
 | Tuning panel / debug readout (hidden at start) | — | F1 / F3 |
+
+Split-screen: with two joypads each player gets one; otherwise player 1 uses the keyboard
+and mouse and player 2 the first joypad. Without split-screen, player 2 is the test bot.
 
 Let go of the stick in the air and the board auto-aligns to where you'll land. Landing
 tilted more than 40° or sideways more than 45°, mid-flip, or while still grabbing is a bail:
@@ -77,6 +85,9 @@ each side simulated (needs `python3`; set `GODOT` if `godot` isn't on your PATH)
 ```
 addons/        netfox (rollback netcode), netfox.extras, gut (tests)
 src/core/      PlayerInput, kinematic collide-and-slide
+src/ball/      Ball (custom rollback physics), BallTuning, ball look
+src/match/     SoccerMatch (kickoff, clock, goals, overtime), Contacts (hits, kicks, bumps)
+src/ai/        BallChaser test bot
 src/skater/    Skater node, movement rules (SkaterMotor), SkaterTuning resource;
                tricks/: TrickDef, TrickBook, TrickSystem, ComboRules
 src/arena/     procedural arena (ArenaBuilder), ramp pieces, grind rails and ledges,
@@ -84,7 +95,7 @@ src/arena/     procedural arena (ArenaBuilder), ramp pieces, grind rails and led
                materials/ (shaders, noise), scenery/ (city block, graffiti)
 src/net/       latency proxy, netcode sync spike
 src/presentation/  chase camera, skater rider and board, boost effects, team palette
-src/ui/        boost gauge, combo display, live tuning panel, debug readout
+src/ui/        boost gauge, combo display, scoreboard, live tuning panel, debug readout
 data/tuning/   tuning resources
 data/tricks/   one .tres per trick, plus trick_book.tres listing them
 tests/         GUT tests: unit/, arena/, sim/ (headless simulation)

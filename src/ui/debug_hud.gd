@@ -23,7 +23,7 @@ func _ready() -> void:
 	hint_layer.layer = layer
 	add_sibling.call_deferred(hint_layer)
 	_hint = Label.new()
-	_hint.text = "F1 tuning   F3 debug   R reset"
+	_hint.text = "F1 tuning   F3 debug   F4 split-screen   C ball cam   R restart match"
 	_hint.position = Vector2(16, 12)
 	_hint.add_theme_color_override(&"font_color", Color(1, 1, 1, 0.85))
 	_hint.add_theme_color_override(&"font_outline_color", Color(0, 0, 0, 0.6))
@@ -63,7 +63,7 @@ func _process(_delta: float) -> void:
 		lines.append("air rotation %s   combo %d tricks   banked %d   bailed %d" % [
 			_fmt(skater.seg_rot * (180.0 / PI)), skater.combo_keys.size(), skater.banks, skater.bails])
 		lines.append("pos %s" % _fmt(skater.global_position))
-	lines.append("F1 tuning  F3 debug  R reset")
+	lines.append("F1 tuning  F3 debug  F4 split-screen  C ball cam  R restart match")
 	_label.text = "\n".join(lines)
 
 
