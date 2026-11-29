@@ -96,6 +96,9 @@ extends Resource
 ## A trick done again within this long (s) after its combo banked still
 ## counts as a repeat.
 @export_range(0.0, 20.0, 0.5) var repeat_window: float = 5.0
+## Stick pitch is scaled by this while a flip plays or a grab is held, since
+## up/down on the stick also picks the trick.
+@export_range(0.0, 1.0, 0.01) var trick_pitch_control: float = 0.2
 ## Landing within this long (s) after letting go of a grab still bails.
 @export_range(0.0, 0.5, 0.01) var grab_release_time: float = 0.1
 ## Points per 180° of spin (yaw).

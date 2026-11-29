@@ -213,8 +213,11 @@ static func _air(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> voi
 static func _air_rotate(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> void:
 	var stick := inp.steer
 	var rolling := inp.is_held(PlayerInput.AIR_ROLL)
-	# Local axes: x pitch (stick forward = nose down), y yaw, z roll.
-	var target := Vector3(-stick.y * t.air_pitch_rate, 0.0, 0.0)
+	# Local axes: x pitch (stick forward = nose down), y yaw, z roll. Up and
+	# down also pick flip and grab variants, so pitch is damped while one
+	# plays (spinning a grab is fine).
+	var pitch_scale := t.trick_pitch_control if s.flip_trick >= 0 or s.grab_trick >= 0 else 1.0
+	var target := Vector3(-stick.y * t.air_pitch_rate * pitch_scale, 0.0, 0.0)
 	if rolling:
 		target.z = -stick.x * t.air_roll_rate
 	else:

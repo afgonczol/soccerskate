@@ -42,6 +42,9 @@ const STAND_HEIGHT := 0.94
 const CROUCH_HEIGHT := 0.66
 
 var _skater: Skater
+## Everything on the board (deck, trucks, wheels, nozzles, boost effects),
+## so flip tricks and grind poses can turn it under the rider.
+var _board: Node3D
 var _wheels: Array[Node3D] = []
 var _wheel_angle := 0.0
 
@@ -65,17 +68,25 @@ var _prev_nose := Vector3.ZERO
 var _prev_landings := 0
 var _prev_jumps := 0
 var _arm_swing := 0.0
+var _visual_yaw := 0.0
 var _time := 0.0
 
 
 func _ready() -> void:
 	_skater = get_parent() as Skater
+	_board = Node3D.new()
+	_board.name = "Board"
+	add_child(_board)
 	_build_board()
 	_build_rider()
 	var fx := BoostFx.new()
 	fx.name = "BoostFx"
 	fx.team_color = team_color
-	add_child(fx)
+	_board.add_child(fx)
+	var tfx := TrickFx.new()
+	tfx.name = "TrickFx"
+	tfx.team_color = team_color
+	add_child(tfx)
 	if _skater != null:
 		_prev_landings = _skater.landings
 		_prev_nose = _skater.nose()
@@ -109,7 +120,7 @@ func _build_board() -> void:
 		for x: float in [-0.115, 0.115]:
 			var pivot := Node3D.new()
 			pivot.position = Vector3(x, WHEEL_RADIUS, z)
-			add_child(pivot)
+			_board.add_child(pivot)
 			var cyl := CylinderMesh.new()
 			cyl.top_radius = WHEEL_RADIUS
 			cyl.bottom_radius = WHEEL_RADIUS
@@ -148,7 +159,7 @@ func _build_board() -> void:
 		nozzle.position = Vector3(x, DECK_BOTTOM - 0.022, 0.38)
 		nozzle.rotation.x = PI * 0.5 - 0.12
 		nozzle.layers = LAYER_SKATER
-		add_child(nozzle)
+		_board.add_child(nozzle)
 		var ring := MeshInstance3D.new()
 		var ring_mesh := TorusMesh.new()
 		ring_mesh.inner_radius = 0.022
@@ -349,9 +360,14 @@ func _build_rider() -> void:
 func _update_pose(delta: float) -> void:
 	var s := _skater
 	var grounded := s.grounded
+	var grinding := s.is_grinding()
 	var speed := s.velocity.length()
 	var boosting := s.is_boosting()
 	var inp := s.input
+	var book := s.trick_book
+	var flip_def := book.get_trick(s.flip_trick) if book else null
+	var grab_def := book.get_trick(s.grab_trick) if book else null
+	var hold_def := book.get_trick(s.hold_trick) if book else null
 
 	# Carving lean from how fast the board is turning.
 	var nose := s.nose()
@@ -360,16 +376,23 @@ func _update_pose(delta: float) -> void:
 		var up := s.up()
 		yaw_rate = _prev_nose.cross(nose).dot(up) / delta
 	_prev_nose = nose
-	var sliding := grounded and inp.brake > 0.3 and absf(inp.steer.x) > 0.3 and speed > 2.0
+	var sliding := grounded and not s.is_manualing() and inp.brake > 0.3 and absf(inp.steer.x) > 0.3 and speed > 2.0
 	var lean_target := 0.0
 	if grounded:
 		# Lean into the turn: toward the toe side (+X) when turning right.
 		lean_target = clampf(-yaw_rate * s.forward_speed() / 14.0, -0.5, 0.5)
 		if sliding:
 			lean_target = -0.35 * signf(s.forward_speed())
+	if grinding:
+		# Wobble with the balance meter.
+		lean_target = clampf(s.balance, -1.0, 1.0) * 0.45
 	_lean = lerpf(_lean, lean_target, 1.0 - exp(-8.0 * delta))
 	var pitch_target := 0.18 + (0.22 if boosting else 0.0) + (0.1 if inp.push > 0.3 and grounded else 0.0)
-	_pitch_lean = lerpf(_pitch_lean, pitch_target, 1.0 - exp(-6.0 * delta))
+	if grab_def:
+		pitch_target = 0.75
+	elif s.is_manualing():
+		pitch_target = 0.1 - clampf(s.balance, -1.0, 1.0) * 0.3
+	_pitch_lean = lerpf(_pitch_lean, pitch_target, 1.0 - exp(-(10.0 if grab_def else 6.0) * delta))
 
 	# Crouch: a spring toward a target, kicked by landings and jumps.
 	var crouch_target := 0.28
@@ -379,6 +402,12 @@ func _update_pose(delta: float) -> void:
 		crouch_target = 0.6
 	if not grounded:
 		crouch_target = 0.7 if s.air_time > 0.15 else 0.1
+	if grinding:
+		crouch_target = 0.5
+	if flip_def:
+		crouch_target = 0.85
+	if grab_def:
+		crouch_target = 1.0
 	if s.landings != _prev_landings:
 		_crouch_vel += 5.5 if s.last_landing_clean else 8.0
 		_prev_landings = s.landings
@@ -390,30 +419,51 @@ func _update_pose(delta: float) -> void:
 	_crouch = clampf(_crouch + _crouch_vel * delta, -0.15, 1.0)
 	var c := _crouch
 	# Pushing bobs a little.
-	if grounded and inp.push > 0.3 and not boosting:
+	if grounded and inp.push > 0.3 and not boosting and not s.is_manualing():
 		c += sin(_time * 7.0) * 0.04
+
+	# Board under the rider: flips spin it, grabs pull it up to the hand,
+	# grinds and manuals tip it onto one truck. Slides turn the whole skater
+	# across the rail.
+	var board_target := Transform3D.IDENTITY
+	var feet_lift := 0.0
+	var yaw_target := 0.0
+	var flipping := flip_def != null
+	if flipping:
+		var p := 1.0 - clampf(s.flip_left / maxf(flip_def.duration, 0.01), 0.0, 1.0)
+		var e := smoothstep(0.0, 1.0, p)
+		var turns := flip_def.board_turns * TAU * e
+		var r := Basis(Vector3.UP, turns.y) * Basis(Vector3.RIGHT, turns.x) * Basis(Vector3.BACK, turns.z)
+		var center := Vector3(0, DECK_BOTTOM + DECK_THICK * 0.5, 0)
+		board_target = Transform3D(r, center - r * center + Vector3.UP * 0.18 * sin(PI * p))
+		feet_lift = 0.34 * sin(PI * p)
+	elif grab_def:
+		board_target = Transform3D(Basis.IDENTITY, Vector3.UP * 0.3)
+	elif hold_def:
+		var a := deg_to_rad(hold_def.board_pitch_deg)
+		# Nose up pivots on the back truck, nose down on the front.
+		var pivot := Vector3(0, 0, AXLE_Z if a > 0.0 else -AXLE_Z)
+		var r := Basis(Vector3.RIGHT, a)
+		board_target = Transform3D(r, pivot - r * pivot)
+		if grinding:
+			yaw_target = deg_to_rad(hold_def.board_yaw_deg)
+	if flipping:
+		_board.transform = board_target
+	else:
+		_board.transform = _board.transform.interpolate_with(board_target, 1.0 - exp(-16.0 * delta))
+	_visual_yaw = lerp_angle(_visual_yaw, yaw_target, 1.0 - exp(-14.0 * delta))
+	transform = Transform3D(Basis(Vector3.UP, _visual_yaw), Vector3.ZERO)
+	var board := _board.transform
 
 	# Hips, leaning into the turn and back on a powerslide.
 	var hip_y := lerpf(STAND_HEIGHT, CROUCH_HEIGHT, c)
+	if grab_def:
+		hip_y -= 0.08
 	var hip := Vector3(0.02 + _lean * 0.25, hip_y, 0.01)
 	var lean_basis := Basis(Vector3(0, 0, 1), -_lean)
 	var hip_front := hip + Vector3(0, 0, -HIP_HALF)
 	var hip_back := hip + Vector3(0, 0, HIP_HALF)
 	_hips.transform = Transform3D(lean_basis * Basis(Vector3(1, 0, 0), PI * 0.5), hip + Vector3(0, 0.03, 0))
-
-	# Legs.
-	var feet: Array[Vector3] = [FRONT_FOOT, BACK_FOOT]
-	var hip_joints: Array[Vector3] = [hip_front, hip_back]
-	for i in 2:
-		var ankle := feet[i] + Vector3(0.0, ANKLE_UP, 0.0)
-		var splay := -1.0 if i == 0 else 1.0
-		var knee := _ik(hip_joints[i], ankle, THIGH, SHIN, Vector3(1.0, 0.0, splay * 0.45))
-		_place(_thighs[i], hip_joints[i], knee)
-		_place(_shins[i], knee, ankle)
-		_knees[i].position = knee
-		# Shoes lie across the board, toes toward +X.
-		var shoe_basis := Basis(Vector3(0, 0, 1), -PI * 0.5) * Basis(Vector3(1, 0, 0), splay * 0.12)
-		_shoes[i].transform = Transform3D(shoe_basis, feet[i] + Vector3(0.03, 0.055, 0))
 
 	# Torso: lean forward (toward +X), into the turn, and a bit toward the
 	# nose when boosting.
@@ -425,6 +475,41 @@ func _update_pose(delta: float) -> void:
 	_place(_torso, chest_base, chest_top, Vector3(0, 0, -1))
 	var twist := Basis(Vector3.UP, 0.25)
 	_torso.transform.basis = _torso.transform.basis * twist
+	var shoulders: Array[Vector3] = [
+		chest_top + Vector3(0, -0.06, -SHOULDER_HALF), chest_top + Vector3(0, -0.06, SHOULDER_HALF),
+	]
+
+	# A grab the arm can't reach pulls the board (and feet) the rest of the
+	# way up to the hand.
+	var grab_hand := -1
+	var grab_target := Vector3.ZERO
+	if grab_def:
+		grab_hand = 0 if grab_def.grab_point.z < -0.05 else 1
+		grab_target = board * grab_def.grab_point
+		var reach := UPPER_ARM + FOREARM - 0.04
+		var to_board := grab_target - shoulders[grab_hand]
+		if to_board.length() > reach:
+			var shift := -to_board.normalized() * minf(to_board.length() - reach, 0.35)
+			board = Transform3D(board.basis, board.origin + shift)
+			_board.transform = board
+			grab_target += shift
+
+	# Legs. Feet ride the board, except during a flip when they kick off it.
+	var feet: Array[Vector3] = [FRONT_FOOT, BACK_FOOT]
+	var hip_joints: Array[Vector3] = [hip_front, hip_back]
+	for i in 2:
+		var foot := (feet[i] if flipping else board * feet[i]) + Vector3.UP * feet_lift
+		var ankle := foot + Vector3(0.0, ANKLE_UP, 0.0)
+		var splay := -1.0 if i == 0 else 1.0
+		var knee := _ik(hip_joints[i], ankle, THIGH, SHIN, Vector3(1.0, 0.3 if grab_def else 0.0, splay * 0.45))
+		_place(_thighs[i], hip_joints[i], knee)
+		_place(_shins[i], knee, ankle)
+		_knees[i].position = knee
+		# Shoes lie across the board, toes toward +X.
+		var shoe_basis := Basis(Vector3(0, 0, 1), -PI * 0.5) * Basis(Vector3(1, 0, 0), splay * 0.12)
+		if not flipping:
+			shoe_basis = board.basis * shoe_basis
+		_shoes[i].transform = Transform3D(shoe_basis, foot + Vector3(0.03, 0.055, 0))
 
 	# Head turned to look down the board's nose.
 	var neck := chest_top + spine * 0.17
@@ -434,10 +519,9 @@ func _update_pose(delta: float) -> void:
 
 	# Arms out for balance, up in the air, swept back when boosting.
 	_arm_swing = lerpf(_arm_swing, _lean, 1.0 - exp(-5.0 * delta))
-	var shoulders: Array[Vector3] = [
-		chest_top + Vector3(0, -0.06, -SHOULDER_HALF), chest_top + Vector3(0, -0.06, SHOULDER_HALF),
-	]
 	var air := 0.0 if grounded else clampf(s.air_time * 4.0, 0.0, 1.0)
+	if grinding or s.is_manualing():
+		air = 0.6
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0  # front arm toward the nose
 		var hand := shoulders[i] + Vector3(0.12 - _arm_swing * 0.3, -0.36 + c * 0.1, side * 0.36)
@@ -446,6 +530,8 @@ func _update_pose(delta: float) -> void:
 		hand = hand.lerp(raised, air * 0.8)
 		if boosting:
 			hand = shoulders[i] + (Vector3(0.18, -0.15, -0.45) if i == 0 else Vector3(-0.05, -0.3, 0.42))
+		if i == grab_hand:
+			hand = grab_target + Vector3(0, 0.04, 0)
 		var elbow := _ik(shoulders[i], hand, UPPER_ARM, FOREARM, Vector3(-0.3, -1.0, side * 0.4))
 		_place(_upper_arms[i], shoulders[i], elbow)
 		_place(_forearms[i], elbow, hand)
@@ -518,7 +604,7 @@ func _add_box(size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 
 func _add(mi: MeshInstance3D) -> void:
 	mi.layers = LAYER_SKATER
-	add_child(mi)
+	_board.add_child(mi)
 
 
 ## Character material: a rim light helps the rider pop against concrete.

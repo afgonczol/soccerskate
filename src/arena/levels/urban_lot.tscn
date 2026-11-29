@@ -6,6 +6,8 @@
 [ext_resource type="Texture2D" path="res://src/arena/materials/cloud_noise.tres" id="4_clouds"]
 [ext_resource type="Script" path="res://src/arena/scenery/urban_scenery.gd" id="5_city"]
 [ext_resource type="Script" path="res://src/arena/scenery/graffiti.gd" id="6_graffiti"]
+[ext_resource type="Script" path="res://src/arena/grind_rail.gd" id="7_rail"]
+[ext_resource type="Script" path="res://src/arena/grind_ledge.gd" id="8_ledge"]
 
 [sub_resource type="ShaderMaterial" id="Sky_noon"]
 shader = ExtResource("3_sky")
@@ -75,6 +77,28 @@ script = ExtResource("2_ramp")
 shape = 1
 width = 8.0
 height = 0.8
+length = 14.0
+
+[node name="RailE" type="Node3D" parent="Features"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34, 0, 0)
+script = ExtResource("7_rail")
+points = PackedVector3Array(0, 0.6, 6, 0, 0.6, -6)
+post_spacing = 3.0
+
+[node name="RailW" type="Node3D" parent="Features"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -34, 0, 0)
+script = ExtResource("7_rail")
+points = PackedVector3Array(0, 0.6, 6, 0, 0.6, -6)
+post_spacing = 3.0
+
+[node name="LedgeE" type="Node3D" parent="Features"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 27, 0, 0)
+script = ExtResource("8_ledge")
+length = 14.0
+
+[node name="LedgeW" type="Node3D" parent="Features"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -27, 0, 0)
+script = ExtResource("8_ledge")
 length = 14.0
 
 [node name="Spawns" type="Node3D" parent="."]

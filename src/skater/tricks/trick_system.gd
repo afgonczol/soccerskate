@@ -266,3 +266,41 @@ static func _bail(s: Skater) -> void:
 	s.balance = 0.0
 	s.balance_vel = 0.0
 	_clear_air(s)
+
+
+# --- Read-only view for the HUD -------------------------------------------
+
+## The combo as it would score if it ended well right now, including the
+## grab, grind or manual in progress and this air's rotation so far:
+## {names: PackedStringArray, score: float, count: int}. Doesn't change
+## anything.
+static func preview(s: Skater) -> Dictionary:
+	var t := s.tuning
+	var names := PackedStringArray()
+	var points := PackedFloat32Array(s.combo_points)
+	for k in s.combo_keys:
+		names.append(ComboRules.trick_name(k, s.trick_book))
+	var live: Array = []  # [key, points before repeats]
+	var w := launch_weight(s, t)
+	if s.grab_trick >= 0:
+		var def := s.trick_book.get_trick(s.grab_trick)
+		live.append([s.grab_trick, (def.points + def.points_per_second * minf(s.grab_time, def.max_hold)) * w])
+	if s.hold_trick >= 0:
+		var def := s.trick_book.get_trick(s.hold_trick)
+		live.append([s.hold_trick, def.points + def.points_per_second * minf(s.hold_time, def.max_hold)])
+	if not s.grounded and not s.is_grinding():
+		var r := s.seg_rot
+		var spins := ComboRules.half_turns(r.y, deg_to_rad(t.spin_tolerance))
+		if spins > 0:
+			live.append([ComboRules.rotation_key(ComboRules.SPIN_BASE, spins, r.y), t.spin_points * spins * w])
+		var tol := deg_to_rad(t.flip_tolerance)
+		var flips := ComboRules.full_turns(r.x, tol)
+		if flips > 0:
+			live.append([ComboRules.rotation_key(ComboRules.BODY_FLIP_BASE, flips, r.x), t.body_flip_points * flips * w])
+		var rolls := ComboRules.full_turns(r.z, tol)
+		if rolls > 0:
+			live.append([ComboRules.rotation_key(ComboRules.ROLL_BASE, rolls, r.z), t.roll_points * rolls * w])
+	for item: Array in live:
+		names.append(ComboRules.trick_name(item[0], s.trick_book))
+		points.append(item[1] * ComboRules.repeat_multiplier(_repeats(s, t, item[0])))
+	return {"names": names, "score": ComboRules.combo_score(points), "count": points.size()}
