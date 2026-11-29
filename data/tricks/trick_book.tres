@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="TrickBook" format=3]
+
+[ext_resource type="Script" path="res://src/skater/tricks/trick_book.gd" id="1_book"]
+[ext_resource type="Script" path="res://src/skater/tricks/trick_def.gd" id="2_def"]
+[ext_resource type="Resource" path="res://data/tricks/flips/kickflip.tres" id="3_kickflip"]
+[ext_resource type="Resource" path="res://data/tricks/flips/heelflip.tres" id="4_heelflip"]
+[ext_resource type="Resource" path="res://data/tricks/flips/pop_shove_it.tres" id="5_pop_shove_it"]
+[ext_resource type="Resource" path="res://data/tricks/flips/varial_kickflip.tres" id="6_varial_kickflip"]
+[ext_resource type="Resource" path="res://data/tricks/flips/impossible.tres" id="7_impossible"]
+[ext_resource type="Resource" path="res://data/tricks/grabs/method.tres" id="8_method"]
+[ext_resource type="Resource" path="res://data/tricks/grabs/nosegrab.tres" id="9_nosegrab"]
+[ext_resource type="Resource" path="res://data/tricks/grabs/tailgrab.tres" id="10_tailgrab"]
+[ext_resource type="Resource" path="res://data/tricks/grabs/indy.tres" id="11_indy"]
+[ext_resource type="Resource" path="res://data/tricks/grabs/melon.tres" id="12_melon"]
+[ext_resource type="Resource" path="res://data/tricks/grinds/fifty_fifty.tres" id="13_fifty_fifty"]
+[ext_resource type="Resource" path="res://data/tricks/grinds/nosegrind.tres" id="14_nosegrind"]
+[ext_resource type="Resource" path="res://data/tricks/grinds/five_o.tres" id="15_five_o"]
+[ext_resource type="Resource" path="res://data/tricks/grinds/boardslide.tres" id="16_boardslide"]
+[ext_resource type="Resource" path="res://data/tricks/grinds/lipslide.tres" id="17_lipslide"]
+[ext_resource type="Resource" path="res://data/tricks/manuals/manual.tres" id="18_manual"]
+[ext_resource type="Resource" path="res://data/tricks/manuals/nose_manual.tres" id="19_nose_manual"]
+
+[resource]
+script = ExtResource("1_book")
+tricks = Array[ExtResource("2_def")]([ExtResource("3_kickflip"), ExtResource("4_heelflip"), ExtResource("5_pop_shove_it"), ExtResource("6_varial_kickflip"), ExtResource("7_impossible"), ExtResource("8_method"), ExtResource("9_nosegrab"), ExtResource("10_tailgrab"), ExtResource("11_indy"), ExtResource("12_melon"), ExtResource("13_fifty_fifty"), ExtResource("14_nosegrind"), ExtResource("15_five_o"), ExtResource("16_boardslide"), ExtResource("17_lipslide"), ExtResource("18_manual"), ExtResource("19_nose_manual")])

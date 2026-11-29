@@ -83,3 +83,54 @@ extends Resource
 ## ...and the nose is within this of the travel direction, forward or
 ## fakie (deg).
 @export_range(0.0, 90.0, 1.0) var land_heading_tolerance: float = 45.0
+
+@export_group("Tricks")
+## Tricks in an air segment launched from flat ground are worth this
+## fraction of a ramp launch's (DESIGN §5).
+@export_range(0.0, 1.0, 0.01) var flat_trick_value: float = 0.25
+## Boost from landing a 1,000-point combo.
+@export_range(0.0, 100.0, 0.5) var combo_boost_scale: float = 20.0
+## How combo score turns into boost: boost = scale × (score / 1000)^this.
+## Below 1, big combos pay out less per point.
+@export_range(0.1, 1.5, 0.01) var combo_boost_exponent: float = 0.6
+## A trick done again within this long (s) after its combo banked still
+## counts as a repeat.
+@export_range(0.0, 20.0, 0.5) var repeat_window: float = 5.0
+## Landing within this long (s) after letting go of a grab still bails.
+@export_range(0.0, 0.5, 0.01) var grab_release_time: float = 0.1
+## Points per 180° of spin (yaw).
+@export_range(0.0, 1000.0, 10.0) var spin_points: float = 100.0
+## Points per full backflip or frontflip (pitch).
+@export_range(0.0, 2000.0, 10.0) var body_flip_points: float = 400.0
+## Points per full roll.
+@export_range(0.0, 2000.0, 10.0) var roll_points: float = 300.0
+## A spin this short of the next 180° still counts (deg).
+@export_range(0.0, 90.0, 1.0) var spin_tolerance: float = 45.0
+## A body flip or roll this short of a full turn still counts (deg).
+@export_range(0.0, 120.0, 1.0) var flip_tolerance: float = 50.0
+
+@export_group("Grinds & manuals")
+## Holding grind snaps you onto a rail within this distance (m).
+@export_range(0.0, 3.0, 0.05) var grind_snap_radius: float = 1.0
+## ...even from this far below it (m), so you can hop up onto ledges.
+@export_range(0.0, 2.0, 0.05) var grind_snap_below: float = 0.6
+## Speed along the rail needed to lock on, and below half of which you
+## slide off (m/s).
+@export_range(0.0, 15.0, 0.1) var grind_min_speed: float = 3.0
+## Speed lost per second while grinding (m/s²).
+@export_range(0.0, 20.0, 0.1) var grind_decel: float = 1.0
+## After leaving a rail you can't lock onto one again for this long (s).
+@export_range(0.0, 2.0, 0.05) var grind_cooldown: float = 0.35
+## Jumping off the coping also pushes you this fast back over the bowl (m/s).
+@export_range(0.0, 15.0, 0.1) var grind_exit_push: float = 3.0
+## Balance meter (grinds and manuals): how far off center it starts.
+@export_range(0.0, 0.9, 0.01) var balance_start: float = 0.1
+## How hard the balance falls away from center (1/s²). Like an inverted
+## pendulum: the further off, the faster it goes.
+@export_range(0.0, 40.0, 0.1) var balance_instability: float = 5.0
+## The instability grows by this fraction per second held.
+@export_range(0.0, 2.0, 0.01) var balance_growth: float = 0.15
+## How hard full stick pushes the balance back (1/s²).
+@export_range(0.0, 40.0, 0.1) var balance_control: float = 9.0
+## Damping on the balance's motion (1/s).
+@export_range(0.0, 20.0, 0.1) var balance_damping: float = 2.0
