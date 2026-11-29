@@ -59,7 +59,6 @@ func _in(steer, buttons) -> void:
 
 func _process(_delta: float) -> bool:
 	_frame += 1
-	if _frame % 60 == 0 and _s: print("frame ", _frame, " phase ", _phase, " pos ", _s.global_position, " g ", _s.grounded)
 	if _frame == 3:
 		_s = _main.get_node("Skater")
 		_s.input.source = 1  # EXTERNAL
