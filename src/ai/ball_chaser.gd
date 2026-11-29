@@ -20,7 +20,7 @@ func _ready() -> void:
 func _think() -> void:
 	if skater == null or ball == null:
 		return
-	var goal_z := arena.field_length * 0.5 if arena else 51.0
+	var goal_z := arena.field_length * 0.5 if arena else 102.5
 	var i := decide(skater, ball, goal_z)
 	skater.input.set_values(i[0], i[1], i[2], i[3])
 
@@ -37,18 +37,18 @@ static func decide(s: Skater, ball: Ball, goal_z: float) -> Array:
 	# Come at the ball from behind it, relative to the goal. From the wrong
 	# side, aim wide of it first instead of driving through it.
 	var pos := s.global_position
-	var target := bp - to_goal * (ball.radius() + 1.5)
+	var target := bp - to_goal * (ball.radius() + 3.0)
 	var from_ball := pos - bp
 	from_ball.y = 0.0
-	if from_ball.dot(to_goal) > -1.0:
+	if from_ball.dot(to_goal) > -2.0:
 		var side := to_goal.cross(Vector3.UP)
 		if from_ball.dot(side) < 0.0:
 			side = -side
-		target = bp + side * (ball.radius() + 4.0) - to_goal * 3.0
+		target = bp + side * (ball.radius() + 8.0) - to_goal * 6.0
 	var to := target - pos
 	to.y = 0.0
 	var dist := to.length()
-	if dist < 3.0:
+	if dist < 6.0:
 		to = bp - pos
 		to.y = 0.0
 	var nose := s.nose()
@@ -59,16 +59,16 @@ static func decide(s: Skater, ball: Ball, goal_z: float) -> Array:
 		var dir := to.normalized()
 		angle = atan2(nose.cross(dir).y, nose.dot(dir))
 	var steer := Vector2(clampf(-angle * 2.0, -1.0, 1.0), 0.0)
-	var brake := 1.0 if absf(angle) > 1.8 and s.velocity.length() > 6.0 else 0.0
+	var brake := 1.0 if absf(angle) > 1.8 and s.velocity.length() > 12.0 else 0.0
 	var buttons := 0
-	if absf(angle) < 0.25 and dist > 15.0 and s.boost > 10.0:
+	if absf(angle) < 0.25 and dist > 30.0 and s.boost > 10.0:
 		buttons |= PlayerInput.BOOST
 	var to_ball := bp - pos
 	var flat := Vector2(to_ball.x, to_ball.z).length()
-	if s.grounded and bp.y > 3.5 and flat < 7.0 and absf(angle) < 0.6:
+	if s.grounded and bp.y > 7.0 and flat < 14.0 and absf(angle) < 0.6:
 		buttons |= PlayerInput.JUMP
 	var gap := to_ball.length() - ball.radius()
-	if gap < 2.0 and absf(angle) < 0.9 and SkaterMotor.heading(s).dot(to_goal) > 0.5 \
+	if gap < 4.0 and absf(angle) < 0.9 and SkaterMotor.heading(s).dot(to_goal) > 0.5 \
 			and s.prev_buttons & PlayerInput.KICK == 0:
 		buttons |= PlayerInput.KICK
 	return [steer, 1.0, brake, buttons]

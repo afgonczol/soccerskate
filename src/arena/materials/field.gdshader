@@ -10,13 +10,13 @@ uniform vec4 base_color : source_color = vec4(0.6, 0.59, 0.56, 1.0);
 uniform vec4 paint_color : source_color = vec4(0.95, 0.95, 0.92, 1.0);
 // Where the flat floor meets the bowl transition, and that edge's corner
 // radius.
-uniform vec2 flat_half = vec2(26.0, 38.0);
+uniform vec2 flat_half = vec2(74.0, 94.5);
 uniform float flat_corner = 10.0;
-uniform float boundary_inset = 1.2;
-uniform float center_circle_radius = 9.0;
-uniform float goal_box_width = 24.0;
-uniform float goal_box_depth = 10.0;
-uniform float paint_width = 0.25;
+uniform float boundary_inset = 2.4;
+uniform float center_circle_radius = 18.0;
+uniform float goal_box_width = 52.0;
+uniform float goal_box_depth = 20.0;
+uniform float paint_width = 0.5;
 uniform float slab_size = 4.0;
 
 varying vec3 world_pos;
@@ -60,9 +60,9 @@ void fragment() {
 	float in_box = max(fill(box(p, vec2(0.0, -gl + gb_half.y), gb_half)),
 			fill(box(p, vec2(0.0, gl - gb_half.y), gb_half)));
 	float diag = (p.x + abs(p.y)) * 0.7071;
-	float stripes = step(0.5, fract(diag / 1.6));
+	float stripes = step(0.5, fract(diag / 3.2));
 	float r = length(p);
-	float ring = fill(abs(r - (center_circle_radius - 1.4)) - 1.1);
+	float ring = fill(abs(r - (center_circle_radius - 2.8)) - 2.2);
 	float team_area = in_box * mix(0.35, 0.6, stripes) + ring * 0.75;
 	col = mix(col, team * (0.85 + 0.15 * cnoise(p * 0.8)), team_area * wear);
 	col = mix(col, team, 0.05);
@@ -71,7 +71,7 @@ void fragment() {
 	float paint = paint_stripe(edge + boundary_inset, paint_width);
 	paint = max(paint, paint_stripe(p.y, paint_width) * step(abs(p.x), flat_half.x - boundary_inset));
 	paint = max(paint, paint_stripe(r - center_circle_radius, paint_width));
-	paint = max(paint, fill(r - 0.6));
+	paint = max(paint, fill(r - 1.2));
 	paint = max(paint, paint_stripe(box(p, vec2(0.0, -gl + gb_half.y), gb_half), paint_width));
 	paint = max(paint, paint_stripe(box(p, vec2(0.0, gl - gb_half.y), gb_half), paint_width));
 	paint *= wear;

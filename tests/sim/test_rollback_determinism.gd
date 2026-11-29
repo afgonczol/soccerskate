@@ -82,12 +82,13 @@ func test_sequence_actually_exercises_the_motor() -> void:
 	assert_true(was_airborne)
 	assert_eq(max_jumps, 2)
 	assert_true(rode_wall, "sequence should ride up a bowl wall")
-	assert_gt(max_height, 6.0, "sequence should launch off the coping")
+	assert_gt(max_height, world.arena.wall_height, "sequence should launch off the coping")
 	assert_gt(s.landings, 1)
 
 
 ## Tricks, grinds and manuals: ollie + kickflip, land into a manual, ollie
-## onto a rail, grind, jump off with a grab, land and bank.
+## onto a rail, grind, jump off with a grab, land and bank. The stick holds
+## the balance meter (from state, so re-runs still see the same inputs).
 func _trick_input_at(tick: int) -> Array:
 	var steer := Vector2.ZERO
 	var buttons := 0
@@ -97,15 +98,19 @@ func _trick_input_at(tick: int) -> Array:
 		buttons |= PlayerInput.FLIP
 	if tick >= 30 and tick < 80:
 		buttons |= PlayerInput.GRIND
-		steer.y = sin(tick * 0.3)
+		steer.y = _balance_stick()
 	if tick > 80 and tick < 200:
 		buttons |= PlayerInput.GRIND
-		steer.x = sin(tick * 0.2)
+		steer.x = _balance_stick()
 	if tick >= 200 and tick < 202:
 		buttons |= PlayerInput.JUMP
 	if tick >= 204 and tick < 225:
 		buttons |= PlayerInput.GRAB
 	return [steer, 0.0, 0.0, buttons]
+
+
+func _balance_stick() -> float:
+	return clampf(-(s.balance * 3.0 + s.balance_vel * 0.8), -1.0, 1.0)
 
 
 func _run_tricks(from_tick: int, to_tick: int) -> void:

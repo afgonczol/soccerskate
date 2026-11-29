@@ -162,7 +162,7 @@ func _process(delta: float) -> void:
 		_landing_dust.restart()
 	var inp := _skater.input
 	_slide_dust.emitting = _skater.grounded and inp.brake > 0.3 and absf(inp.steer.x) > 0.3 \
-			and _skater.velocity.length() > 4.0
+			and _skater.velocity.length() > 8.0
 
 	_update_trail(delta, boosting)
 

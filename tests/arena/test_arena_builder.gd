@@ -35,9 +35,10 @@ func test_side_wall_vert_is_at_field_edge() -> void:
 func test_transition_curves_up_from_floor() -> void:
 	var a := world.arena
 	# Halfway up the transition, the surface is inward of the wall face and
-	# tilted 45°-ish toward the field.
+	# tilted 45°-ish toward the field. (Wide of the goal mouth.)
 	var h := a.transition_radius * (1.0 - cos(PI / 4.0))
-	var hit := _ray(Vector3(15, h, a.field_length * 0.25), Vector3(15, h, 200))
+	var x := a.goal_width * 0.5 + 10.0
+	var hit := _ray(Vector3(x, h, a.field_length * 0.25), Vector3(x, h, 400))
 	assert_false(hit.is_empty())
 	var expected_z := a.field_length * 0.5 - (a.transition_radius - a.transition_radius * sin(PI / 4.0))
 	assert_almost_eq(hit.position.z, expected_z, 0.1)
@@ -79,11 +80,12 @@ func test_transition_normals_are_smooth() -> void:
 	# true curve closely.
 	var a := world.arena
 	var r := a.transition_radius
+	var x := a.goal_width * 0.5 + 10.0
 	var worst := 0.0
 	for i in range(1, 40):
 		var theta := PI * 0.5 * i / 40.0
 		var h := r - r * cos(theta)
-		var hit := _ray(Vector3(15, h, 0), Vector3(15, h, 200))
+		var hit := _ray(Vector3(x, h, 0), Vector3(x, h, 400))
 		assert_false(hit.is_empty())
 		# True normal at the hit point: its angle around the arc's center,
 		# which sits r in from the wall face and r up.
