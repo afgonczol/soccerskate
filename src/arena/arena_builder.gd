@@ -1,7 +1,7 @@
 @tool
 class_name ArenaBuilder
 extends Node3D
-## Builds the greybox gameplay layout every level shares (docs/DESIGN.md §8):
+## Builds the gameplay layout every level shares (docs/DESIGN.md §8):
 ## the floor, the concrete bowl walls with coping, the fence above them and
 ## the ceiling barrier. Level-specific trick features and scenery are added
 ## as separate nodes on top.
@@ -15,6 +15,9 @@ extends Node3D
 ## from it onto the floor.
 
 const GENERATED_META := &"arena_generated"
+const CONCRETE := preload("res://src/arena/materials/concrete.gdshader")
+## Chain-link runs this high above the coping; netting continues above it.
+const FENCE_MESH_HEIGHT := 4.0
 
 @export_group("Field")
 ## Width (X) at the vertical wall face, in meters.
@@ -50,6 +53,13 @@ const GENERATED_META := &"arena_generated"
 	set(v):
 		ceiling_height = v
 		_queue_build()
+## Width of the concrete deck around the top of the bowl (visual only; the
+## fence keeps everything off it). Its outer edge is a plain rectangle that
+## scenery lines up with.
+@export_range(0.0, 20.0, 0.5) var deck_width: float = 3.0:
+	set(v):
+		deck_width = v
+		_queue_build()
 
 @export_group("Mesh detail")
 @export_range(2, 64) var transition_steps: int = 16:
@@ -74,6 +84,12 @@ func flat_half_extents() -> Vector2:
 	return Vector2(field_width * 0.5 - transition_radius, field_length * 0.5 - transition_radius)
 
 
+## Half extents of the rectangle the deck's outer edge follows, at
+## [member wall_height].
+func deck_half_extents() -> Vector2:
+	return Vector2(field_width * 0.5 + deck_width, field_length * 0.5 + deck_width)
+
+
 func build() -> void:
 	_build_queued = false
 	for child in get_children():
@@ -84,6 +100,7 @@ func build() -> void:
 	_build_floor()
 	_build_bowl(path)
 	_build_coping(path)
+	_build_deck(path)
 	_build_fence(path)
 	_build_ceiling()
 
@@ -109,8 +126,9 @@ func _build_floor() -> void:
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(field_width, field_length)
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://src/arena/field.gdshader")
-	mat.set_shader_parameter(&"half_length", field_length * 0.5 - transition_radius)
+	mat.shader = preload("res://src/arena/materials/field.gdshader")
+	mat.set_shader_parameter(&"flat_half", flat_half_extents())
+	mat.set_shader_parameter(&"flat_corner", maxf(corner_radius - transition_radius, 0.5))
 	mesh.material = mat
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -128,30 +146,25 @@ func _build_bowl(path: Array[PackedVector3Array]) -> void:
 
 	var body := _static_body("Bowl", Surface.Kind.RAMP)
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://src/arena/greybox.gdshader")
+	mat.shader = CONCRETE
+	mat.set_shader_parameter(&"joint_spacing", Vector2(4.0, 0.0))
+	mat.set_shader_parameter(&"coping_v", _profile_length(profile))
+	mat.set_shader_parameter(&"tile_band", 0.45)
+	mat.set_shader_parameter(&"grime", 0.8)
+	mat.set_shader_parameter(&"wheel_marks", 1.0)
 	_add_swept(body, path, profile, mat, true)
 
 
 func _build_coping(path: Array[PackedVector3Array]) -> void:
 	# Visual only for now; grinding on it comes in Phase 2.
 	var radius := 0.08
-	var center := Vector2(radius * 0.6, wall_height - radius * 0.6)
-	var profile: Array[Vector4] = []
-	var steps := 8
-	for i in steps + 1:
-		var a := float(i) / steps * TAU
-		var n := Vector2(cos(a), sin(a))
-		var p := center + n * radius
-		profile.append(Vector4(p.x, p.y, n.x, n.y))
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.75, 0.77, 0.8)
-	mat.metallic = 0.8
-	mat.roughness = 0.35
-	var holder := Node3D.new()
-	holder.name = "Coping"
-	holder.set_meta(GENERATED_META, true)
-	add_child(holder)
-	_add_swept(holder, path, profile, mat, false)
+	mat.albedo_color = Color(0.78, 0.8, 0.84)
+	mat.metallic = 0.9
+	mat.roughness = 0.28
+	var holder := _visual_holder("Coping")
+	_add_swept(holder, path, _tube_profile(Vector2(radius * 0.6, wall_height - radius * 0.6), radius, 12),
+			mat, false)
 
 
 func _build_fence(path: Array[PackedVector3Array]) -> void:
@@ -160,12 +173,95 @@ func _build_fence(path: Array[PackedVector3Array]) -> void:
 		Vector4(0.0, ceiling_height, 1.0, 0.0),
 	]
 	var body := _static_body("Fence", Surface.Kind.FENCE)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.8, 0.85, 0.9, 0.12)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_add_swept(body, path, profile, mat, true)
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://src/arena/materials/chain_link.gdshader")
+	mat.set_shader_parameter(&"mesh_height", FENCE_MESH_HEIGHT)
+	_add_swept(body, path, profile, mat, true, false)
+
+	# Posts and rails, visual only. The fence stands just behind the coping.
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.52, 0.54, 0.57)
+	metal.metallic = 0.8
+	metal.roughness = 0.4
+	var holder := _visual_holder("FenceFrame")
+	var rail_r := 0.04
+	for y: float in [wall_height + FENCE_MESH_HEIGHT, ceiling_height - rail_r]:
+		_add_swept(holder, path, _tube_profile(Vector2(-rail_r, y), rail_r, 8), metal, false, false)
+	# Short fence posts every 3 m, with a tall netting mast every sixth one.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var points := path[0]
+	var normals := path[1]
+	var spacing := 3.0
+	var carry := 0.0
+	var index := 0
+	for i in points.size():
+		var a := points[i]
+		var b := points[(i + 1) % points.size()]
+		var seg := a.distance_to(b)
+		var d := spacing - carry
+		while d <= seg:
+			var t := d / seg
+			var p := a.lerp(b, t) + normals[i].lerp(normals[(i + 1) % points.size()], t).normalized() * 0.06
+			var mast := index % 6 == 0
+			var top := ceiling_height if mast else wall_height + FENCE_MESH_HEIGHT
+			Geo.add_cylinder(st, p + Vector3.UP * wall_height, 0.08 if mast else 0.045, top - wall_height,
+					8, 0.05 if mast else 0.045)
+			index += 1
+			d += spacing
+		carry = seg - (d - spacing)
+	st.set_material(metal)
+	var posts := MeshInstance3D.new()
+	posts.mesh = st.commit()
+	posts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(posts)
+
+
+func _build_deck(path: Array[PackedVector3Array]) -> void:
+	if deck_width <= 0.0:
+		return
+	# A ring from the top of the wall out to a plain rectangle: each point on
+	# the wall's rounded outline is pushed out along its normal until it meets
+	# the rectangle.
+	var rc := minf(corner_radius, minf(field_width, field_length) * 0.5)
+	var reach := rc + deck_width
+	var points := path[0]
+	var normals := path[1]
+	var outer := PackedVector3Array()
+	for i in points.size():
+		var n := normals[i]
+		var center := points[i] - n * rc
+		var s := minf(reach / maxf(absf(n.x), 1e-4), reach / maxf(absf(n.z), 1e-4))
+		outer.append(center + n * s)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var u := 0.0
+	var y := Vector3.UP * wall_height
+	for i in points.size():
+		var j := (i + 1) % points.size()
+		var seg := points[i].distance_to(points[j])
+		var a := points[i] + y
+		var b := points[j] + y
+		var c := outer[j] + y
+		var d := outer[i] + y
+		var wa := 0.0
+		var wd := points[i].distance_to(outer[i])
+		var wc := points[j].distance_to(outer[j])
+		Geo.add_tri_visual(st, a, b, c, Vector3.UP, Vector3.UP, Vector3.UP,
+				Vector2(u, wa), Vector2(u + seg, wa), Vector2(u + seg, wc))
+		Geo.add_tri_visual(st, a, c, d, Vector3.UP, Vector3.UP, Vector3.UP,
+				Vector2(u, wa), Vector2(u + seg, wc), Vector2(u, wd))
+		u += seg
+	st.generate_tangents()
+	var mat := ShaderMaterial.new()
+	mat.shader = CONCRETE
+	mat.set_shader_parameter(&"joint_spacing", Vector2(2.0, 0.0))
+	mat.set_shader_parameter(&"base_color", Color(0.56, 0.55, 0.52))
+	st.set_material(mat)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_visual_holder("Deck").add_child(mi)
 
 
 func _build_ceiling() -> void:
@@ -204,13 +300,20 @@ func _wall_path() -> Array[PackedVector3Array]:
 ## [param collide], a matching trimesh collider) to [param parent].
 ## Profile entries are (inward offset, height, normal inward, normal up).
 func _add_swept(parent: Node3D, path: Array[PackedVector3Array], profile: Array[Vector4],
-		mat: Material, collide: bool) -> void:
+		mat: Material, collide: bool, shadows := true) -> void:
 	var points := path[0]
 	var normals := path[1]
 	var mesh := Geo.TriMesh.new()
+	mesh.cast_shadows = shadows
 	var count := points.size()
+	# UVs in meters: u along the wall face, v along the profile.
+	var vs: Array[float] = [0.0]
+	for k in range(1, profile.size()):
+		vs.append(vs[k - 1] + Vector2(profile[k].x, profile[k].y).distance_to(Vector2(profile[k - 1].x, profile[k - 1].y)))
+	var u := 0.0
 	for i in count:
 		var j := (i + 1) % count
+		var u2 := u + points[i].distance_to(points[j])
 		for k in profile.size() - 1:
 			var a := _profile_point(points[i], normals[i], profile[k])
 			var b := _profile_point(points[j], normals[j], profile[k])
@@ -220,8 +323,29 @@ func _add_swept(parent: Node3D, path: Array[PackedVector3Array], profile: Array[
 			var nb := _profile_normal(normals[j], profile[k])
 			var nc := _profile_normal(normals[j], profile[k + 1])
 			var nd := _profile_normal(normals[i], profile[k + 1])
-			mesh.add_quad(a, b, c, d, na, nb, nc, nd)
+			mesh.add_quad(a, b, c, d, na, nb, nc, nd,
+					Vector2(u, vs[k]), Vector2(u2, vs[k]), Vector2(u2, vs[k + 1]), Vector2(u, vs[k + 1]))
+		u = u2
 	mesh.build(parent, mat, collide)
+
+
+## Closed circle profile (for pipes swept along the wall) around
+## [param center] = (inward offset, height).
+func _tube_profile(center: Vector2, radius: float, steps: int) -> Array[Vector4]:
+	var profile: Array[Vector4] = []
+	for i in steps + 1:
+		var a := float(i) / steps * TAU
+		var n := Vector2(cos(a), sin(a))
+		var p := center + n * radius
+		profile.append(Vector4(p.x, p.y, n.x, n.y))
+	return profile
+
+
+func _profile_length(profile: Array[Vector4]) -> float:
+	var total := 0.0
+	for k in range(1, profile.size()):
+		total += Vector2(profile[k].x, profile[k].y).distance_to(Vector2(profile[k - 1].x, profile[k - 1].y))
+	return total
 
 
 func _profile_point(wall_point: Vector3, outward: Vector3, p: Vector4) -> Vector3:
@@ -230,6 +354,14 @@ func _profile_point(wall_point: Vector3, outward: Vector3, p: Vector4) -> Vector
 
 func _profile_normal(outward: Vector3, p: Vector4) -> Vector3:
 	return (-outward * p.z + Vector3.UP * p.w).normalized()
+
+
+func _visual_holder(holder_name: String) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = holder_name
+	holder.set_meta(GENERATED_META, true)
+	add_child(holder)
+	return holder
 
 
 func _static_body(body_name: String, kind: Surface.Kind) -> StaticBody3D:
