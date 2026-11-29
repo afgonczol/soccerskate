@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ball/ball.gd" id="1_ball"]
+[ext_resource type="Resource" path="res://data/tuning/ball_default.tres" id="2_tuning"]
+[ext_resource type="Script" path="res://addons/netfox/rollback/rollback-synchronizer.gd" id="3_rbs"]
+[ext_resource type="Script" path="res://addons/netfox/tick-interpolator.gd" id="4_interp"]
+[ext_resource type="Script" path="res://src/ball/ball_visual.gd" id="5_visual"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_ball"]
+resource_local_to_scene = true
+radius = 1.0
+
+[node name="Ball" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_ball")
+tuning = ExtResource("2_tuning")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+shape = SubResource("SphereShape3D_ball")
+
+[node name="RollbackSynchronizer" type="Node" parent="." node_paths=PackedStringArray("root")]
+script = ExtResource("3_rbs")
+root = NodePath("..")
+
+[node name="TickInterpolator" type="Node" parent="." node_paths=PackedStringArray("root")]
+script = ExtResource("4_interp")
+root = NodePath("..")
+
+[node name="Visual" type="Node3D" parent="."]
+script = ExtResource("5_visual")

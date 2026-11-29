@@ -2,8 +2,8 @@
 class_name ArenaBuilder
 extends Node3D
 ## Builds the gameplay layout every level shares (docs/DESIGN.md §8):
-## the floor, the concrete bowl walls with coping, the fence above them and
-## the ceiling barrier. Level-specific trick features and scenery are added
+## the floor, the concrete bowl walls with coping, the goals set into the end
+## walls, the fence above them and the ceiling barrier. Level-specific trick features and scenery are added
 ## as separate nodes on top.
 ##
 ## Geometry is generated when the node enters the tree (in the editor too, so
@@ -61,6 +61,24 @@ const FENCE_MESH_HEIGHT := 4.0
 		deck_width = v
 		_queue_build()
 
+@export_group("Goals")
+## Goal mouth width (X), cut into both end walls at floor level.
+@export_range(2.0, 40.0, 0.5) var goal_width: float = 14.0:
+	set(v):
+		goal_width = v
+		_queue_build()
+## Goal mouth height. At least the transition radius (the cut goes through
+## the whole curve); the vert above it stays, with the coping on top.
+@export_range(1.0, 15.0, 0.1) var goal_height: float = 4.5:
+	set(v):
+		goal_height = v
+		_queue_build()
+## How far the goal box goes back behind the wall face.
+@export_range(1.0, 15.0, 0.5) var goal_depth: float = 4.0:
+	set(v):
+		goal_depth = v
+		_queue_build()
+
 @export_group("Mesh detail")
 @export_range(2, 64) var transition_steps: int = 16:
 	set(v):
@@ -90,6 +108,23 @@ func deck_half_extents() -> Vector2:
 	return Vector2(field_width * 0.5 + deck_width, field_length * 0.5 + deck_width)
 
 
+## Which goal a ball of [param radius] at [param p] has fully crossed into:
+## +1 for the +Z goal (team B's, so team A scores), -1 for the -Z goal, 0
+## for neither.
+func goal_crossed(p: Vector3, radius: float) -> int:
+	if absf(p.x) > goal_width * 0.5 or p.y > _goal_top():
+		return 0
+	if p.z - radius > field_length * 0.5:
+		return 1
+	if p.z + radius < -field_length * 0.5:
+		return -1
+	return 0
+
+
+func _goal_top() -> float:
+	return clampf(goal_height, transition_radius, wall_height)
+
+
 func build() -> void:
 	_build_queued = false
 	for child in get_children():
@@ -99,6 +134,7 @@ func build() -> void:
 	var path := _wall_path()
 	_build_floor()
 	_build_bowl(path)
+	_build_goals()
 	_build_coping(path)
 	_build_deck(path)
 	_build_fence(path)
@@ -141,6 +177,9 @@ func _build_bowl(path: Array[PackedVector3Array]) -> void:
 	for i in transition_steps + 1:
 		var t := float(i) / transition_steps * PI * 0.5
 		profile.append(Vector4(r - r * sin(t), r - r * cos(t), sin(t), cos(t)))
+	var gh := _goal_top()
+	if gh > r + 0.01 and gh < wall_height - 0.01:
+		profile.append(Vector4(0.0, gh, 1.0, 0.0))
 	if wall_height > r:
 		profile.append(Vector4(0.0, wall_height, 1.0, 0.0))
 
@@ -152,7 +191,87 @@ func _build_bowl(path: Array[PackedVector3Array]) -> void:
 	mat.set_shader_parameter(&"tile_band", 0.45)
 	mat.set_shader_parameter(&"grime", 0.8)
 	mat.set_shader_parameter(&"wheel_marks", 1.0)
-	_add_swept(body, path, profile, mat, true)
+	_add_swept(body, path, profile, mat, true, true, true)
+
+
+## The goal boxes behind the two end-wall mouths: rideable floor, walls and
+## a roof, caps where the cut goes through the transition, and glowing
+## team-colored trim around the mouth.
+func _build_goals() -> void:
+	var hw := goal_width * 0.5
+	var gh := _goal_top()
+	var r := transition_radius
+	var face := field_length * 0.5
+	var depth := goal_depth
+	for end: float in [-1.0, 1.0]:
+		var side_name := "GoalB" if end > 0.0 else "GoalA"
+		var floor_body := _static_body(side_name + "Floor", Surface.Kind.FLAT)
+		var floor_mesh := Geo.TriMesh.new()
+		var up := Vector3.UP
+		floor_mesh.add_quad(Vector3(-hw, 0, face * end), Vector3(hw, 0, face * end),
+				Vector3(hw, 0, (face + depth) * end), Vector3(-hw, 0, (face + depth) * end), up, up, up, up,
+				Vector2(-hw, 0), Vector2(hw, 0), Vector2(hw, depth), Vector2(-hw, depth))
+		var floor_mat := ShaderMaterial.new()
+		floor_mat.shader = CONCRETE
+		floor_mat.set_shader_parameter(&"base_color", Color(0.5, 0.5, 0.49))
+		floor_mat.set_shader_parameter(&"joint_spacing", Vector2(2.0, 2.0))
+		floor_mesh.build(floor_body, floor_mat, true)
+
+		var walls := _static_body(side_name + "Box", Surface.Kind.WALL)
+		var box := Geo.TriMesh.new()
+		var back := (face + depth) * end
+		var inward := Vector3(0, 0, -end)
+		# Back wall, side walls, roof; all facing into the goal.
+		box.add_quad(Vector3(-hw, 0, back), Vector3(hw, 0, back), Vector3(hw, gh, back), Vector3(-hw, gh, back),
+				inward, inward, inward, inward,
+				Vector2(-hw, 0), Vector2(hw, 0), Vector2(hw, gh), Vector2(-hw, gh))
+		for sx: float in [-1.0, 1.0]:
+			var n := Vector3(-sx, 0, 0)
+			var x := hw * sx
+			box.add_quad(Vector3(x, 0, face * end), Vector3(x, 0, back), Vector3(x, gh, back), Vector3(x, gh, face * end),
+					n, n, n, n, Vector2(0, 0), Vector2(depth, 0), Vector2(depth, gh), Vector2(0, gh))
+			# Cap the cut through the transition: the curve's cross-section,
+			# both sides, so nothing gets behind the bowl surface.
+			var steps := transition_steps
+			for i in steps:
+				var t0 := float(i) / steps * PI * 0.5
+				var t1 := float(i + 1) / steps * PI * 0.5
+				var corner := Vector3(x, 0, face * end)
+				var a := Vector3(x, r - r * cos(t0), (face - (r - r * sin(t0))) * end)
+				var b := Vector3(x, r - r * cos(t1), (face - (r - r * sin(t1))) * end)
+				for nn: Vector3 in [n, -n]:
+					box.add_tri(corner, a, b, nn, nn, nn)
+		var down := Vector3.DOWN
+		box.add_quad(Vector3(-hw, gh, face * end), Vector3(hw, gh, face * end), Vector3(hw, gh, back),
+				Vector3(-hw, gh, back), down, down, down, down,
+				Vector2(-hw, 0), Vector2(hw, 0), Vector2(hw, depth), Vector2(-hw, depth))
+		var box_mat := ShaderMaterial.new()
+		box_mat.shader = CONCRETE
+		box_mat.set_shader_parameter(&"base_color", Color(0.38, 0.38, 0.4))
+		box_mat.set_shader_parameter(&"joint_spacing", Vector2.ZERO)
+		box.build(walls, box_mat, true)
+
+		# Glowing trim around the mouth and along the goal line, in the
+		# defending team's color (team A defends -Z).
+		var team := Palette.TEAM_B if end > 0.0 else Palette.TEAM_A
+		var glow := StandardMaterial3D.new()
+		glow.albedo_color = team
+		glow.emission_enabled = true
+		glow.emission = team
+		glow.emission_energy_multiplier = 2.5
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var z := (face - 0.03) * end
+		var t := 0.14
+		for sx: float in [-1.0, 1.0]:
+			Geo.add_box(st, Transform3D(Basis.IDENTITY, Vector3(hw * sx, gh * 0.5, z)), Vector3(t, gh, t))
+		Geo.add_box(st, Transform3D(Basis.IDENTITY, Vector3(0, gh, z)), Vector3(goal_width + t, t, t))
+		Geo.add_box(st, Transform3D(Basis.IDENTITY, Vector3(0, 0.005, face * end)), Vector3(goal_width, 0.01, 0.2))
+		st.set_material(glow)
+		var trim := MeshInstance3D.new()
+		trim.mesh = st.commit()
+		trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_visual_holder(side_name + "Trim").add_child(trim)
 
 
 func _build_coping(path: Array[PackedVector3Array]) -> void:
@@ -301,20 +420,29 @@ func _wall_path() -> Array[PackedVector3Array]:
 	var centers: Array[Vector3] = [
 		Vector3(hx, 0, hz), Vector3(-hx, 0, hz), Vector3(-hx, 0, -hz), Vector3(hx, 0, -hz),
 	]
+	var gw := minf(goal_width * 0.5, hx - 0.1)
 	for c in 4:
 		for i in corner_steps + 1:
 			var a := (c + float(i) / corner_steps) * PI * 0.5
 			var n := Vector3(cos(a), 0.0, sin(a))
 			points.append(centers[c] + n * rc)
 			normals.append(n)
+		# Points at the goal posts on the end walls, which follow corners 0
+		# (+Z end, running toward -X) and 2 (-Z end, running toward +X).
+		if c == 0 or c == 2:
+			var end := 1.0 if c == 0 else -1.0
+			for x: float in [gw * end, -gw * end]:
+				points.append(Vector3(x, 0, field_length * 0.5 * end))
+				normals.append(Vector3(0, 0, end))
 	return [points, normals]
 
 
 ## Sweeps [param profile] along [param path] and adds the mesh (and, if
 ## [param collide], a matching trimesh collider) to [param parent].
 ## Profile entries are (inward offset, height, normal inward, normal up).
+## With [param cut_goals], leaves out the goal mouths in the end walls.
 func _add_swept(parent: Node3D, path: Array[PackedVector3Array], profile: Array[Vector4],
-		mat: Material, collide: bool, shadows := true) -> void:
+		mat: Material, collide: bool, shadows := true, cut_goals := false) -> void:
 	var points := path[0]
 	var normals := path[1]
 	var mesh := Geo.TriMesh.new()
@@ -328,7 +456,10 @@ func _add_swept(parent: Node3D, path: Array[PackedVector3Array], profile: Array[
 	for i in count:
 		var j := (i + 1) % count
 		var u2 := u + points[i].distance_to(points[j])
+		var in_goal := cut_goals and _in_goal_span(points[i], normals[i]) and _in_goal_span(points[j], normals[j])
 		for k in profile.size() - 1:
+			if in_goal and profile[k + 1].y <= _goal_top() + 1e-4:
+				continue
 			var a := _profile_point(points[i], normals[i], profile[k])
 			var b := _profile_point(points[j], normals[j], profile[k])
 			var c := _profile_point(points[j], normals[j], profile[k + 1])
@@ -341,6 +472,10 @@ func _add_swept(parent: Node3D, path: Array[PackedVector3Array], profile: Array[
 					Vector2(u, vs[k]), Vector2(u2, vs[k]), Vector2(u2, vs[k + 1]), Vector2(u, vs[k + 1]))
 		u = u2
 	mesh.build(parent, mat, collide)
+
+
+func _in_goal_span(p: Vector3, n: Vector3) -> bool:
+	return absf(n.z) > 0.999 and absf(p.x) <= goal_width * 0.5 + 1e-3
 
 
 ## Closed circle profile (for pipes swept along the wall) around

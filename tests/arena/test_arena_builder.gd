@@ -37,7 +37,7 @@ func test_transition_curves_up_from_floor() -> void:
 	# Halfway up the transition, the surface is inward of the wall face and
 	# tilted 45°-ish toward the field.
 	var h := a.transition_radius * (1.0 - cos(PI / 4.0))
-	var hit := _ray(Vector3(0, h, a.field_length * 0.25), Vector3(0, h, 200))
+	var hit := _ray(Vector3(15, h, a.field_length * 0.25), Vector3(15, h, 200))
 	assert_false(hit.is_empty())
 	var expected_z := a.field_length * 0.5 - (a.transition_radius - a.transition_radius * sin(PI / 4.0))
 	assert_almost_eq(hit.position.z, expected_z, 0.1)
@@ -83,7 +83,7 @@ func test_transition_normals_are_smooth() -> void:
 	for i in range(1, 40):
 		var theta := PI * 0.5 * i / 40.0
 		var h := r - r * cos(theta)
-		var hit := _ray(Vector3(3, h, 0), Vector3(3, h, 200))
+		var hit := _ray(Vector3(15, h, 0), Vector3(15, h, 200))
 		assert_false(hit.is_empty())
 		# True normal at the hit point: its angle around the arc's center,
 		# which sits r in from the wall face and r up.
@@ -92,3 +92,42 @@ func test_transition_normals_are_smooth() -> void:
 		var expected := Vector3(0, cos(hit_theta), -sin(hit_theta))
 		worst = maxf(worst, rad_to_deg(Surface.normal_at(hit).angle_to(expected)))
 	assert_lt(worst, 1.0, "smoothed normal should be within 1° of the true curve")
+
+
+func test_goal_mouth_is_open_and_boxed_in() -> void:
+	var a := world.arena
+	var back := a.field_length * 0.5 + a.goal_depth
+	for end: float in [-1.0, 1.0]:
+		var hit := _ray(Vector3(0, 1.0, 0), Vector3(0, 1.0, 200.0 * end))
+		assert_false(hit.is_empty())
+		assert_almost_eq(absf(hit.position.z), back, 0.05, "ray through the mouth hits the goal's back wall")
+		assert_eq(Surface.kind_of(hit.collider), Surface.Kind.WALL)
+		# Beside the goal the bowl is still there.
+		hit = _ray(Vector3(a.goal_width * 0.5 + 1.0, 1.0, 0), Vector3(a.goal_width * 0.5 + 1.0, 1.0, 200.0 * end))
+		assert_eq(Surface.kind_of(hit.collider), Surface.Kind.RAMP)
+		# Above the mouth the vert and coping remain.
+		hit = _ray(Vector3(0, a.wall_height - 0.5, 0), Vector3(0, a.wall_height - 0.5, 200.0 * end))
+		assert_almost_eq(absf(hit.position.z), a.field_length * 0.5, 0.05)
+		# The goal floor is rideable.
+		hit = _ray(Vector3(0, 2, (back - 1.0) * end), Vector3(0, -2, (back - 1.0) * end))
+		assert_eq(Surface.kind_of(hit.collider), Surface.Kind.FLAT)
+		assert_almost_eq(hit.position.y, 0.0, 0.01)
+
+
+func test_goal_cut_is_capped_at_the_posts() -> void:
+	# Low along the end wall from the side: the ray meets the cap where the
+	# transition was cut, not the inside of the goal.
+	var a := world.arena
+	var z := a.field_length * 0.5 - 0.3
+	var hit := _ray(Vector3(a.goal_width * 0.5 + 3.0, 0.1, z), Vector3(0, 0.1, z))
+	assert_false(hit.is_empty())
+	assert_almost_eq(hit.position.x, a.goal_width * 0.5, 0.05)
+
+
+func test_goal_crossed() -> void:
+	var a := world.arena
+	var line := a.field_length * 0.5
+	assert_eq(a.goal_crossed(Vector3(0, 1, line + 0.5), 1.0), 0, "only partly over the line")
+	assert_eq(a.goal_crossed(Vector3(0, 1, line + 1.05), 1.0), 1)
+	assert_eq(a.goal_crossed(Vector3(2, 1, -line - 1.05), 1.0), -1)
+	assert_eq(a.goal_crossed(Vector3(a.goal_width, 1, line + 2.0), 1.0), 0, "wide of the posts")
