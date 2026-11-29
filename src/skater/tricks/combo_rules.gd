@@ -13,6 +13,8 @@ const OVERCHARGE_K := 50.0
 const SPIN_BASE := 1000
 const BODY_FLIP_BASE := 2000
 const ROLL_BASE := 3000
+## Kicking the ball mid-combo.
+const BALL_TOUCH_KEY := 4000
 
 ## Multiplier for the nth repeat of a trick: ×1, ×0.75, ×0.5, ×0.25, then
 ## this floor.
@@ -40,12 +42,13 @@ static func earned_from(boost: float) -> float:
 	return BOOST_LINEAR_CAP + OVERCHARGE_K * (exp((boost - BOOST_LINEAR_CAP) / OVERCHARGE_K) - 1.0)
 
 
-## Combo score: sum of trick points × number of tricks.
-static func combo_score(points: PackedFloat32Array) -> float:
+## Combo score: sum of trick points × number of tricks, plus
+## [param bonus] extra tricks' worth of multiplier (Ball Touches).
+static func combo_score(points: PackedFloat32Array, bonus := 0) -> float:
 	var total := 0.0
 	for p in points:
 		total += p
-	return total * points.size()
+	return total * (points.size() + bonus)
 
 
 ## Boost earned for landing a combo of [param score] points.
@@ -82,6 +85,8 @@ static func is_rotation_key(key: int) -> bool:
 
 ## Display name for a trick key.
 static func trick_name(key: int, book: TrickBook) -> String:
+	if key == BALL_TOUCH_KEY:
+		return "Ball Touch"
 	if key < SPIN_BASE:
 		var def := book.get_trick(key) if book else null
 		return def.display_name if def else "?"

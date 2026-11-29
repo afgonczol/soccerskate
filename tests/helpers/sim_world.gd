@@ -5,9 +5,12 @@ extends Node3D
 
 const DT := 1.0 / 60.0
 const SKATER_SCENE := preload("res://src/skater/skater.tscn")
+const BALL_SCENE := preload("res://src/ball/ball.tscn")
 
 var arena: ArenaBuilder
 var skaters: Array[Skater] = []
+var ball: Ball
+var soccer: SoccerMatch
 
 
 func _init() -> void:
@@ -31,11 +34,36 @@ func add_skater(xform: Transform3D = SPAWN) -> Skater:
 	return s
 
 
-## Runs [param ticks] ticks for every skater with their current inputs.
+## Adds the ball at [param pos] with fresh default tuning.
+func add_ball(pos := Vector3(0, 1, 0)) -> Ball:
+	ball = BALL_SCENE.instantiate()
+	ball.tuning = BallTuning.new()
+	add_child(ball)
+	ball.reset_to(pos)
+	return ball
+
+
+## Adds match rules over the current skaters and ball (add those first).
+## Doesn't start it: call restart() for a kickoff.
+func add_match() -> SoccerMatch:
+	soccer = SoccerMatch.new()
+	soccer.arena = arena
+	soccer.ball = ball
+	soccer.skaters = skaters.duplicate()
+	add_child(soccer)
+	return soccer
+
+
+## Runs [param ticks] ticks: skaters, then the ball, then the match, the same
+## order netfox uses (scene tree order).
 func step(ticks: int = 1) -> void:
 	for i in ticks:
 		for s in skaters:
 			s.simulate(DT)
+		if ball:
+			ball.simulate(DT)
+		if soccer:
+			soccer.simulate(DT)
 
 
 ## Steps until [param condition] returns true or [param max_ticks] pass.
@@ -63,6 +91,15 @@ static func snapshot(s: Skater) -> Dictionary:
 	return snap
 
 
-static func restore(s: Skater, snap: Dictionary) -> void:
+static func restore(s: Object, snap: Dictionary) -> void:
 	for prop: String in snap:
 		s.set(prop, snap[prop])
+
+
+## Snapshot of any node with a STATE_PROPERTIES list (ball, match).
+static func snapshot_of(node: Object, props: Array[String]) -> Dictionary:
+	var snap := {}
+	for path in props:
+		var prop := path.trim_prefix(":")
+		snap[prop] = node.get(prop)
+	return snap

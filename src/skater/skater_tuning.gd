@@ -137,3 +137,27 @@ extends Resource
 @export_range(0.0, 40.0, 0.1) var balance_control: float = 9.0
 ## Damping on the balance's motion (1/s).
 @export_range(0.0, 20.0, 0.1) var balance_damping: float = 2.0
+
+@export_group("Soccer & contact")
+## How long after pressing kick it can still connect (s).
+@export_range(0.0, 0.5, 0.01) var kick_window: float = 0.15
+## Time between kicks (s).
+@export_range(0.0, 3.0, 0.05) var kick_cooldown: float = 0.5
+## Radius of the skater's body for hits and bumps (m).
+@export_range(0.1, 1.5, 0.01) var body_radius: float = 0.45
+## Bounciness of skater-on-skater bumps.
+@export_range(0.0, 1.0, 0.01) var bump_bounce: float = 0.3
+## Closing speed (m/s) above which a bump knocks the slower skater down.
+@export_range(0.0, 60.0, 0.5) var knockdown_speed: float = 24.0
+## Time off the board after a knockdown (s). The design caps it at 1 s.
+@export_range(0.0, 1.0, 0.05) var knockdown_time: float = 0.5
+## Knockdown immunity after getting back up (s).
+@export_range(0.0, 3.0, 0.05) var knockdown_immunity: float = 1.0
+## How fast a knocked-down skater slides to a stop (m/s²).
+@export_range(0.0, 60.0, 0.5) var knockdown_decel: float = 18.0
+## Points for a Ball Touch (kicking the ball mid-combo).
+@export_range(0.0, 2000.0, 10.0) var ball_touch_points: float = 250.0
+## A Ball Touch also counts as this many extra tricks in the multiplier.
+@export_range(0, 10) var ball_touch_bonus: int = 2
+## Boost bonus for scoring off your own Ball Touch (a style goal).
+@export_range(0.0, 100.0, 1.0) var style_goal_boost: float = 25.0

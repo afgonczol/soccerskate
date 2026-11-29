@@ -52,6 +52,12 @@ const STATE_PROPERTIES: Array[String] = [
 	":grind_s",
 	":grind_dir",
 	":grind_cooldown",
+	":kick_window",
+	":kick_cooldown",
+	":knocked_left",
+	":immune_left",
+	":knockdowns",
+	":frozen",
 ]
 const INPUT_PROPERTIES: Array[String] = [
 	"Input:steer",
@@ -63,6 +69,8 @@ const INPUT_PROPERTIES: Array[String] = [
 @export var tuning: SkaterTuning
 ## Button tricks this skater can do. Every peer must use the same book.
 @export var trick_book: TrickBook
+## 0 = team A (defends -Z), 1 = team B (defends +Z).
+@export var team: int = 0
 
 # --- Simulation state ---------------------------------------------------
 ## Angular velocity in the air, in the board's local frame (rad/s):
@@ -137,6 +145,20 @@ var grind_dir: float = 1.0
 ## Seconds before a rail can be locked onto again.
 var grind_cooldown: float = 0.0
 
+# --- Soccer & contact (SoccerMatch, Contacts, DESIGN §6–7) ------------------
+## Seconds left in which a kick press can still connect with the ball.
+var kick_window: float = 0.0
+## Seconds before kick can be pressed again.
+var kick_cooldown: float = 0.0
+## Seconds left knocked off the board (no control, doesn't touch the ball).
+var knocked_left: float = 0.0
+## Seconds left of knockdown immunity after getting back up.
+var immune_left: float = 0.0
+## Times knocked down so far. Presentation watches this.
+var knockdowns: int = 0
+## Held at the kickoff spot during the countdown.
+var frozen: bool = false
+
 # Debug reset requested from outside the tick loop; applied on the next tick
 # so the rollback history sees it. Not part of the synced state.
 var _pending_reset: Variant = null
@@ -168,8 +190,24 @@ func simulate(dt: float) -> void:
 	if _pending_reset != null:
 		reset_to(_pending_reset)
 		_pending_reset = null
-	SkaterMotor.step(self, input, tuning, dt)
-	TrickSystem.step(self, input, tuning, dt)
+	if frozen:
+		velocity = Vector3.ZERO
+		prev_buttons = input.buttons
+		return
+	kick_cooldown = maxf(kick_cooldown - dt, 0.0)
+	kick_window = maxf(kick_window - dt, 0.0)
+	immune_left = maxf(immune_left - dt, 0.0)
+	if knocked_left > 0.0:
+		SkaterMotor.knocked_step(self, tuning, dt)
+		knocked_left = maxf(knocked_left - dt, 0.0)
+		if knocked_left == 0.0:
+			immune_left = tuning.knockdown_immunity
+	else:
+		SkaterMotor.step(self, input, tuning, dt)
+		TrickSystem.step(self, input, tuning, dt)
+		if just_pressed(PlayerInput.KICK) and kick_cooldown <= 0.0:
+			kick_window = tuning.kick_window
+			kick_cooldown = tuning.kick_cooldown
 	prev_buttons = input.buttons
 
 
@@ -195,6 +233,20 @@ func forward_speed() -> float:
 
 func is_boosting() -> bool:
 	return input.is_held(PlayerInput.BOOST) and boost > 0.0
+
+
+func is_knocked_down() -> bool:
+	return knocked_left > 0.0
+
+
+## Mid-combo for a Ball Touch: in the air, grinding or manualing.
+func is_tricking() -> bool:
+	return not grounded or is_grinding() or is_manualing()
+
+
+## Center of the skater's body, for contacts.
+func body_center() -> Vector3:
+	return global_position + up() * 0.9
 
 
 func is_grinding() -> bool:
@@ -239,5 +291,10 @@ func reset_to(xform: Transform3D) -> void:
 	grind_s = 0.0
 	grind_dir = 1.0
 	grind_cooldown = 0.0
+	kick_window = 0.0
+	kick_cooldown = 0.0
+	knocked_left = 0.0
+	immune_left = 0.0
+	frozen = false
 	if is_node_ready():
 		_interpolator.teleport()

@@ -69,6 +69,9 @@ static func on_leave_ground(s: Skater, t: SkaterTuning) -> void:
 
 
 static func on_land(s: Skater, inp: PlayerInput, t: SkaterTuning, clean: bool) -> void:
+	if s.is_knocked_down():
+		_clear_air(s)
+		return
 	if not clean:
 		_bail(s)
 		return
@@ -89,6 +92,17 @@ static func on_grind_start(s: Skater, inp: PlayerInput, t: SkaterTuning) -> void
 	_score_rotation(s, t)
 	_clear_air(s)
 	_start_hold(s, inp, t, TrickDef.Kind.GRIND)
+
+
+## A kick that connected while in the air, grinding or manualing: the Ball
+## Touch trick (DESIGN §5), worth points and extra multiplier.
+static func on_ball_touch(s: Skater, t: SkaterTuning) -> void:
+	_add(s, t, ComboRules.BALL_TOUCH_KEY, t.ball_touch_points)
+
+
+## Loses the combo (knockdowns).
+static func bail(s: Skater) -> void:
+	_bail(s)
 
 
 static func on_rail_exit(s: Skater, t: SkaterTuning, bailed: bool) -> void:
@@ -233,7 +247,7 @@ static func _repeats(s: Skater, t: SkaterTuning, key: int) -> int:
 static func _bank(s: Skater, t: SkaterTuning) -> void:
 	if s.combo_keys.is_empty():
 		return
-	var score := ComboRules.combo_score(s.combo_points)
+	var score := ComboRules.combo_score(s.combo_points, _bonus(s.combo_keys, t))
 	var gain := ComboRules.combo_boost(score, t.combo_boost_scale, t.combo_boost_exponent)
 	s.boost = ComboRules.add_boost(s.boost, gain)
 	s.last_bank_score = score
@@ -303,4 +317,10 @@ static func preview(s: Skater) -> Dictionary:
 	for item: Array in live:
 		names.append(ComboRules.trick_name(item[0], s.trick_book))
 		points.append(item[1] * ComboRules.repeat_multiplier(_repeats(s, t, item[0])))
-	return {"names": names, "score": ComboRules.combo_score(points), "count": points.size()}
+	var bonus := _bonus(s.combo_keys, t)
+	return {"names": names, "score": ComboRules.combo_score(points, bonus), "count": points.size() + bonus}
+
+
+## Extra multiplier from Ball Touches in [param keys].
+static func _bonus(keys: PackedInt32Array, t: SkaterTuning) -> int:
+	return keys.count(ComboRules.BALL_TOUCH_KEY) * t.ball_touch_bonus

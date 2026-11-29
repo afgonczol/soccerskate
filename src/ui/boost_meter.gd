@@ -15,6 +15,8 @@ var _shown := 0.0
 
 func _ready() -> void:
 	layer = 5
+	if skater:
+		team_color = Palette.team_color(skater.team)
 	_gauge = Control.new()
 	_gauge.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE

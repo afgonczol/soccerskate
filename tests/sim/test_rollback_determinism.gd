@@ -154,3 +154,55 @@ func test_trick_sequence_exercises_the_trick_system() -> void:
 	assert_true(grinded, "should grind")
 	assert_true(grabbed, "should grab")
 	assert_eq(s.banks + s.bails, 1, "one combo, landed or bailed")
+
+
+## Two skaters, the ball and match rules: kickoff, a race to the ball, hits,
+## kicks and a collision between the skaters.
+func _match_snapshot(w: SimWorld) -> Dictionary:
+	var snap := {}
+	for i in w.skaters.size():
+		snap["s%d" % i] = SimWorld.snapshot(w.skaters[i])
+	snap["ball"] = SimWorld.snapshot_of(w.ball, Ball.STATE_PROPERTIES)
+	snap["match"] = SimWorld.snapshot_of(w.soccer, SoccerMatch.STATE_PROPERTIES)
+	return snap
+
+
+func _match_restore(w: SimWorld, snap: Dictionary) -> void:
+	for i in w.skaters.size():
+		SimWorld.restore(w.skaters[i], snap["s%d" % i])
+	SimWorld.restore(w.ball, snap["ball"])
+	SimWorld.restore(w.soccer, snap["match"])
+
+
+## Both skaters driven by the test bot (its input is a pure function of
+## state, so re-runs see the same inputs).
+func _run_match(w: SimWorld, from_tick: int, to_tick: int) -> void:
+	for t in range(from_tick, to_tick):
+		for sk in w.skaters:
+			var i := BallChaser.decide(sk, w.ball, w.arena.field_length * 0.5)
+			sk.input.set_values(i[0], i[1], i[2], i[3])
+		w.step()
+
+
+func test_match_rewind_and_resimulate_matches() -> void:
+	var w := world
+	s.team = 0
+	var other := w.add_skater()
+	other.team = 1
+	w.add_ball()
+	w.add_match()
+	w.soccer.kickoff_time = 1.0
+	w.soccer.restart()
+	var start := _match_snapshot(w)
+	_run_match(w, 0, 150)
+	var mid := _match_snapshot(w)
+	_run_match(w, 150, 480)
+	var first_end := _match_snapshot(w)
+	assert_gt(w.ball.global_position.distance_to(Vector3(0, w.ball.radius(), 0)), 1.0, "the ball got played")
+	assert_gt(w.ball.last_toucher, -1)
+	_match_restore(w, mid)
+	_run_match(w, 150, 480)
+	assert_eq(_match_snapshot(w), first_end, "re-simulation from tick 150 diverged")
+	_match_restore(w, start)
+	_run_match(w, 0, 480)
+	assert_eq(_match_snapshot(w), first_end, "re-simulation from tick 0 diverged")

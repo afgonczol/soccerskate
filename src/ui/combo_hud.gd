@@ -30,6 +30,8 @@ var _prev_count := 0
 
 func _ready() -> void:
 	layer = 5
+	if skater:
+		team_color = Palette.team_color(skater.team)
 	_canvas = Control.new()
 	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE

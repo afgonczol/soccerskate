@@ -295,6 +295,38 @@ static func _land(s: Skater, t: SkaterTuning, contact_normal: Vector3) -> void:
 	TrickSystem.on_land(s, s.input, t, clean)
 
 
+# --- Knocked down ----------------------------------------------------------
+
+## Off the board after a knockdown (DESIGN §7): no control; slides to a stop
+## in whatever direction the hit sent it, or falls if in the air.
+static func knocked_step(s: Skater, t: SkaterTuning, dt: float) -> void:
+	if s.is_grinding():
+		leave_rail(s, t, false, true)
+	if not s.grounded:
+		s.velocity.y -= t.gravity * dt
+		s.velocity = s.velocity.limit_length(t.max_speed)
+		_move_air(s, t, dt)
+		return
+	var n := s.up()
+	var v := _tangent(s.velocity, n)
+	v += _tangent(Vector3.DOWN * t.slope_gravity, n) * dt
+	v = v.move_toward(Vector3.ZERO, t.knockdown_decel * dt)
+	var result := KinematicMover.slide(s, v, dt)
+	s.velocity = result.velocity
+	var c := probe(s, s.velocity)
+	if not c.hit:
+		_leave_ground(s, t, false)
+		return
+	_align_up(s, c.normal)
+	if absf(c.distance) > 0.001:
+		s.move_and_collide(-c.normal * c.distance)
+	# Get back up facing the way you're sliding.
+	var vt := _tangent(s.velocity, c.normal)
+	if vt.length() > 0.5:
+		var nose := _tangent(s.nose(), c.normal)
+		s.global_basis = Basis.looking_at(vt if vt.dot(nose) >= 0.0 else -vt, c.normal)
+
+
 # --- Grinding -------------------------------------------------------------
 
 ## Locks onto the nearest rail in reach if grind is held. Returns true if it

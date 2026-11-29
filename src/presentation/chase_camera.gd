@@ -6,6 +6,9 @@ extends Camera3D
 ## target, never touches simulation state.
 
 @export var target: Skater
+## Ball cam (toggled per player, see PlayerInput.ball_cam) keeps this in
+## view from behind the skater.
+@export var ball: Node3D
 @export var distance: float = 6.5
 @export var height: float = 2.4
 ## Point the camera looks at, above the target's origin.
@@ -44,13 +47,22 @@ func _process(delta: float) -> void:
 	_focus.y = lerpf(_focus.y, tpos.y, 1.0 - exp(-height_sharpness * delta))
 
 	var dir := _desired_direction()
+	var ball_cam := ball != null and target.input.ball_cam and not (ball is Ball and (ball as Ball).exploded)
+	if ball_cam:
+		var to_ball := ball.global_position - tpos
+		to_ball.y = 0.0
+		dir = to_ball.normalized() if to_ball.length() > 1.0 else dir
 	if dir != Vector3.ZERO:
-		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-follow_sharpness * delta))
+		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-(follow_sharpness * 1.6 if ball_cam else follow_sharpness) * delta))
 
-	var look_x := Input.get_axis(&"cam_left", &"cam_right")
+	var look_x := target.input.look.x
 	var yaw := _yaw - look_x * look_yaw_range
 	var back := Vector3(sin(yaw), 0.0, cos(yaw))
 	var look_point := _focus + Vector3.UP * look_height
+	if ball_cam:
+		# Tilt up toward a high ball, keeping the skater low in frame.
+		var rise := clampf((ball.global_position.y - look_point.y) / maxf(ball.global_position.distance_to(tpos), 1.0), 0.0, 0.8)
+		look_point += Vector3.UP * rise * 3.0
 	var cam_pos := look_point + back * distance + Vector3.UP * (height - look_height)
 	var side := Vector3.ZERO
 	if target.is_grinding():
@@ -70,7 +82,11 @@ func _process(delta: float) -> void:
 	look_at(look_point, Vector3.UP)
 
 	var speed_frac := clampf(target.velocity.length() / fov_full_speed, 0.0, 1.0)
-	fov = lerpf(fov, lerpf(base_fov, max_fov, speed_frac * speed_frac), 1.0 - exp(-4.0 * delta))
+	var want := lerpf(base_fov, max_fov, speed_frac * speed_frac)
+	if keep_aspect == KEEP_WIDTH:
+		# Wide split-screen views keep the width a 16:9 view would show.
+		want = rad_to_deg(2.0 * atan(tan(deg_to_rad(want) * 0.5) * 16.0 / 9.0))
+	fov = lerpf(fov, want, 1.0 - exp(-4.0 * delta))
 
 
 ## Direction the camera wants to look along: horizontal travel when moving,

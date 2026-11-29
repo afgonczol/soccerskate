@@ -12,11 +12,11 @@ func before_each() -> void:
 	s = world.add_skater()
 
 
-## Faces the +Z end wall from [param dist] meters before its vert face, at
+## Faces the +Z end wall (beside the goal) from [param dist] meters before its vert face, at
 ## [param speed].
 func _approach_end_wall(speed: float, dist: float = 22.0) -> void:
 	var z := world.arena.field_length * 0.5 - dist
-	s.reset_to(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.02, z)))
+	s.reset_to(Transform3D(Basis(Vector3.UP, PI), Vector3(15, 0.02, z)))
 	world.settle(s)
 	s.velocity = s.nose() * speed
 
