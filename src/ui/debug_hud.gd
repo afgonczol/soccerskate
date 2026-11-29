@@ -32,8 +32,12 @@ func _process(_delta: float) -> void:
 		var v := skater.velocity
 		lines.append("speed %5.1f m/s   (fwd %5.1f, vert %5.1f)" % [v.length(), skater.forward_speed(), v.y])
 		lines.append("boost %5.1f" % skater.boost)
-		lines.append("%s   air %.2fs   jumps %d" % [
-			"GROUNDED" if skater.grounded else "AIR", skater.air_time, skater.jumps_used])
+		if skater.grounded:
+			lines.append("GROUNDED on %s" % Surface.Kind.keys()[skater.surface_kind])
+		else:
+			lines.append("AIR %.2fs   %s launch   jumps %d   spin %s" % [
+				skater.air_time, Surface.Kind.keys()[skater.launch_kind], skater.jumps_used, _fmt(skater.ang_vel)])
+		lines.append("last landing: %s (%d)" % ["clean" if skater.last_landing_clean else "BAILED", skater.landings])
 		lines.append("pos %s" % _fmt(skater.global_position))
 	lines.append("F1 tuning  F3 debug  R reset")
 	_label.text = "\n".join(lines)

@@ -3,16 +3,51 @@ extends RefCounted
 ## Movement rules for a skater (docs/DESIGN.md §4). Stateless: everything it
 ## changes lives on the Skater, so a tick can be re-run from recorded state.
 ##
-## Phase 0 version: flat-ground push, coast, brake, carve, ollie, second
-## jump, ground and air boost. Ramps, powerslides and air control come in
-## Phase 1.
+## Grounded, the board sticks to any rideable surface (floor, ramps, bowl
+## walls): five rays (center + four wheels) find the surface, the board turns
+## to match it, and velocity is rotated with it rather than projected, so
+## curved transitions don't eat speed. Gravity along the surface is
+## [member SkaterTuning.slope_gravity], lower than air gravity (ramp assist).
+## The board launches when the surface runs out (a lip, the coping) or curves
+## away faster than gravity can hold it (a hump at speed).
+##
+## In the air, the stick drives RL-style rotation, and with the stick neutral
+## the board auto-aligns to where it will land.
 
-## Steepest surface still treated as ground.
-const FLOOR_MAX_ANGLE := deg_to_rad(50.0)
-## Downward speed kept while grounded so the board stays in contact.
-const STICK_SPEED := 1.0
-## How far below the board we look for ground before going airborne.
-const SNAP_DISTANCE := 0.25
+## Rays start this far above the board, along its up.
+const PROBE_LIFT := 0.5
+## Ground this far below the board still counts as contact.
+const SNAP_DISTANCE := 0.35
+## Wheel contact points in board space (x right, -z nose).
+const WHEEL_OFFSETS: Array[Vector3] = [
+	Vector3(-0.12, 0.0, -0.38), Vector3(0.12, 0.0, -0.38),
+	Vector3(-0.12, 0.0, 0.38), Vector3(0.12, 0.0, 0.38),
+]
+const WHEELBASE := 0.76
+## A surface tilted more than this from the board is a wall, not a
+## continuation of the ride.
+const MAX_NORMAL_STEP := deg_to_rad(50.0)
+## Surfaces steeper than this (normal.y below) count as walls for the
+## drop-off rule, and you can't push on them.
+const STEEP_Y := 0.35
+const PUSH_MAX_Y := 0.77  # ~40° slope
+const FLAT_Y := 0.95
+## Stick deflection below which auto-align may take over.
+const STICK_NEUTRAL := 0.2
+
+
+class Contact:
+	extends RefCounted
+	var hit := false
+	var kind: int = Surface.Kind.FLAT
+	var point := Vector3.ZERO
+	## Wheel-averaged surface normal.
+	var normal := Vector3.UP
+	## Height of the board origin above the surface (negative = below it).
+	var distance := 0.0
+	## Curvature along the travel direction (1/m). Positive means the surface
+	## falls away ahead (convex), negative means it rises (concave).
+	var curvature := 0.0
 
 
 static func step(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> void:
@@ -20,42 +55,106 @@ static func step(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> voi
 		_ground(s, inp, t, dt)
 	else:
 		_air(s, inp, t, dt)
-	_move(s, dt)
 
+
+# --- Ground ---------------------------------------------------------------
 
 static func _ground(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> void:
+	var n := s.up()
 	var speed := s.forward_speed()
-	var speed_frac := clampf(absf(speed) / t.max_ground_speed, 0.0, 1.0)
+	var abs_speed := absf(speed)
 
-	# Carve: the heading turns and velocity follows it.
-	var turn_rate := lerpf(t.turn_rate_slow, t.turn_rate_fast, speed_frac)
-	if absf(inp.steer.x) > 0.0:
-		s.global_basis = Basis(Vector3.UP, -inp.steer.x * turn_rate * dt) * s.global_basis
-		s.global_basis = s.global_basis.orthonormalized()
+	# Carve, sharper when powersliding. Rotating the board rotates the
+	# direction of travel with it, forward or fakie.
+	var sliding := inp.brake > 0.3 and absf(inp.steer.x) > 0.3 and abs_speed > 2.0
+	var turn_rate := lerpf(t.turn_rate_slow, t.turn_rate_fast, clampf(abs_speed / t.max_ground_speed, 0.0, 1.0))
+	if sliding:
+		turn_rate *= t.powerslide_turn_mult
+	var yaw := -inp.steer.x * turn_rate * dt
 
-	var boosting := inp.is_held(PlayerInput.BOOST) and s.boost > 0.0
+	# Gravity along the surface speeds you up downhill, slows you uphill,
+	# and turns the board toward the fall line on a sideways slope.
+	var g_t := _tangent(Vector3.DOWN * t.slope_gravity, n)
+	speed += g_t.dot(s.nose()) * dt
+	if abs_speed > 0.5:
+		var lateral := g_t.dot(s.global_basis.x)
+		yaw -= signf(speed) * t.slope_turn * lateral / maxf(abs_speed, 2.0) * dt
+	if yaw != 0.0:
+		s.global_basis = (Basis(n, yaw) * s.global_basis).orthonormalized()
+
+	var boosting := s.is_boosting()
 	if boosting:
 		speed = minf(speed + t.boost_accel * dt, maxf(speed, t.max_ground_speed))
 		s.boost = maxf(s.boost - t.boost_drain * dt, 0.0)
-	elif inp.push > 0.0 and speed < t.cruise_speed:
-		speed = minf(speed + t.push_accel * inp.push * dt, t.cruise_speed)
-	elif speed > t.cruise_speed:
-		speed = maxf(speed - t.overspeed_decel * dt, t.cruise_speed)
+	elif inp.push > 0.0 and n.y >= PUSH_MAX_Y and absf(speed) < t.cruise_speed:
+		var dir := -1.0 if speed < -0.5 else 1.0
+		speed = clampf(speed + dir * t.push_accel * inp.push * dt, -t.cruise_speed, t.cruise_speed)
+	elif absf(speed) > t.cruise_speed and n.y >= FLAT_Y:
+		speed = move_toward(speed, signf(speed) * t.cruise_speed, t.overspeed_decel * dt)
 	else:
 		speed = move_toward(speed, 0.0, t.coast_decel * dt)
 
-	if inp.brake > 0.0 and not boosting:
+	if sliding:
+		speed = move_toward(speed, 0.0, t.powerslide_decel * dt)
+	elif inp.brake > 0.0 and not boosting:
 		speed = move_toward(speed, 0.0, t.brake_decel * inp.brake * dt)
+	speed = clampf(speed, -t.max_speed, t.max_speed)
 
-	s.velocity = s.nose() * speed + Vector3.DOWN * STICK_SPEED
+	s.velocity = s.nose() * speed
 
 	if s.just_pressed(PlayerInput.JUMP):
-		s.velocity.y = t.jump_speed
-		s.grounded = false
-		s.air_time = 0.0
-		s.jumps_used = 1
-		s.jump_hold_left = t.jump_hold_time
+		s.velocity += n * t.jump_speed
+		_leave_ground(s, t, true)
+		_move_air(s, t, dt)
+		return
 
+	_move_ground(s, t, dt, speed)
+
+
+static func _move_ground(s: Skater, t: SkaterTuning, dt: float, speed: float) -> void:
+	var result := KinematicMover.slide(s, s.velocity, dt)
+	# Running into a transition just steers the board up it; running into
+	# a wall costs the speed that went into it.
+	for cn in result.normals:
+		if cn.dot(s.up()) < cos(MAX_NORMAL_STEP):
+			speed = result.velocity.dot(s.nose())
+			break
+
+	var c := probe(s, s.nose() * speed)
+	if not c.hit:
+		_leave_ground(s, t, false)
+		s.velocity = s.nose() * speed
+		return
+	# The surface curves away faster than gravity (plus a little arcade grip)
+	# can hold the board on it: launch.
+	if c.curvature > 0.0 and speed * speed * c.curvature > t.gravity * maxf(c.normal.y, 0.0) + t.stick_accel:
+		_leave_ground(s, t, false)
+		s.velocity = s.nose() * speed
+		return
+	# Too slow riding sideways across a near-vertical wall: drop off it.
+	if c.normal.y < STEEP_Y and absf(speed) < t.wall_min_speed and absf(s.nose().y) < 0.7:
+		_leave_ground(s, t, false)
+		s.velocity = s.nose() * speed + c.normal
+		return
+
+	_align_up(s, c.normal)
+	if absf(c.distance) > 0.001:
+		s.move_and_collide(-c.normal * c.distance)
+	s.surface_kind = c.kind
+	s.velocity = s.nose() * speed
+
+
+static func _leave_ground(s: Skater, t: SkaterTuning, jumped: bool) -> void:
+	s.grounded = false
+	s.launch_kind = Surface.Kind.RAMP if s.surface_kind == Surface.Kind.RAMP else Surface.Kind.FLAT
+	s.air_time = 0.0
+	s.ang_vel = Vector3.ZERO
+	# Rolling off something leaves only the second jump, like the cars.
+	s.jumps_used = 1
+	s.jump_hold_left = t.jump_hold_time if jumped else 0.0
+
+
+# --- Air ------------------------------------------------------------------
 
 static func _air(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> void:
 	s.air_time += dt
@@ -63,54 +162,212 @@ static func _air(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> voi
 	# Holding jump right after the pop gives a higher ollie.
 	if s.jump_hold_left > 0.0:
 		if inp.is_held(PlayerInput.JUMP):
-			s.velocity.y += t.jump_hold_accel * dt
+			s.velocity += s.up() * t.jump_hold_accel * dt
 			s.jump_hold_left = maxf(s.jump_hold_left - dt, 0.0)
 		else:
 			s.jump_hold_left = 0.0
 
-	# Second jump: one extra pop within the window after leaving the ground.
+	# Second jump: one extra pop along the board's up, within the window.
 	if s.just_pressed(PlayerInput.JUMP) and s.jumps_used < 2 and s.air_time <= t.second_jump_window:
-		s.velocity.y = maxf(s.velocity.y, 0.0) + t.second_jump_speed
+		var up := s.up()
+		var along := s.velocity.dot(up)
+		if along < 0.0:
+			s.velocity -= up * along
+		s.velocity += up * t.second_jump_speed
 		s.jumps_used = 2
 		s.jump_hold_left = 0.0
 
-	s.velocity.y -= t.gravity * dt
+	_air_rotate(s, inp, t, dt)
 
-	# Air boost at full strength, along the nose.
-	if inp.is_held(PlayerInput.BOOST) and s.boost > 0.0:
+	s.velocity.y -= t.gravity * dt
+	if s.is_boosting():
 		s.velocity += s.nose() * t.boost_accel * dt
 		s.boost = maxf(s.boost - t.boost_drain * dt, 0.0)
-
 	s.velocity = s.velocity.limit_length(t.max_speed)
 
+	_move_air(s, t, dt)
 
-static func _move(s: Skater, dt: float) -> void:
-	var was_grounded := s.grounded
+
+static func _air_rotate(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> void:
+	var stick := inp.steer
+	var rolling := inp.is_held(PlayerInput.AIR_ROLL)
+	# Local axes: x pitch (stick forward = nose down), y yaw, z roll.
+	var target := Vector3(-stick.y * t.air_pitch_rate, 0.0, 0.0)
+	if rolling:
+		target.z = -stick.x * t.air_roll_rate
+	else:
+		target.y = -stick.x * t.air_yaw_rate
+	s.ang_vel = s.ang_vel.move_toward(target, t.air_rot_accel * dt)
+	if s.ang_vel.length_squared() > 1e-8:
+		var rot := Basis(s.ang_vel.normalized(), s.ang_vel.length() * dt)
+		s.global_basis = (s.global_basis * rot).orthonormalized()
+
+	if t.auto_align_rate > 0.0 and stick.length() < STICK_NEUTRAL and not rolling:
+		var land_n := predict_landing_normal(s, t.auto_align_lookahead, t.gravity)
+		if land_n != Vector3.ZERO:
+			_rotate_up_toward(s, land_n, t.auto_align_rate * dt)
+
+
+static func _move_air(s: Skater, t: SkaterTuning, dt: float) -> void:
+	var incoming := s.velocity
 	var result := KinematicMover.slide(s, s.velocity, dt)
 	s.velocity = result.velocity
-	var floor_normal := result.best_floor(Vector3.UP, FLOOR_MAX_ANGLE)
-
-	if was_grounded:
-		if floor_normal == Vector3.ZERO:
-			# Rolled off something. Stick to ground just below, or take off.
-			var snap := s.move_and_collide(Vector3.DOWN * SNAP_DISTANCE, true)
-			if snap != null and snap.get_normal().angle_to(Vector3.UP) <= FLOOR_MAX_ANGLE:
-				s.move_and_collide(Vector3.DOWN * SNAP_DISTANCE)
-			else:
-				s.grounded = false
-				s.air_time = 0.0
-				s.jumps_used = 0
-		if s.grounded:
-			s.velocity.y = 0.0
-	elif floor_normal != Vector3.ZERO and s.velocity.y <= 0.0:
-		_land(s)
+	# Land on the first rideable surface we were moving into. Merely brushing
+	# along one (falling down past the vert after a coping launch) isn't a
+	# landing.
+	for i in result.normals.size():
+		var n := result.normals[i]
+		if Surface.is_rideable(Surface.kind_of(result.colliders[i])) and n.y > -0.3 and incoming.dot(n) < 0.0:
+			s.velocity = incoming
+			_land(s, t, n)
+			return
 
 
-static func _land(s: Skater) -> void:
+## Puts the board back on its wheels on the surface it touched. Clean if the
+## board was within tolerance of the surface and the nose was lined up with
+## travel (forward or fakie); otherwise it's a bail. Either way you keep
+## rolling with your speed; a bail only costs the combo (Phase 2).
+static func _land(s: Skater, t: SkaterTuning, contact_normal: Vector3) -> void:
+	var c := probe_along(s, s.global_position, contact_normal)
+	var n := c.normal if c.hit else contact_normal
+	var v_t := _tangent(s.velocity, n)
+	var nose_t := _tangent(s.nose(), n)
+
+	var tilt_ok := s.up().dot(n) >= cos(deg_to_rad(t.land_tilt_tolerance))
+	var heading_ok := true
+	if v_t.length() > 1.0 and nose_t.length() > 0.1:
+		var a := nose_t.angle_to(v_t)
+		var tol := deg_to_rad(t.land_heading_tolerance)
+		heading_ok = a <= tol or a >= PI - tol
+	var clean := tilt_ok and heading_ok
+
+	var new_nose := nose_t
+	if not clean or new_nose.length() < 0.1:
+		if v_t.length() > 0.5:
+			new_nose = v_t if v_t.dot(nose_t) >= 0.0 else -v_t
+		elif new_nose.length() < 0.1:
+			new_nose = _tangent(-s.global_basis.y, n)  # nose was along n; use where the deck faced
+			if new_nose.length() < 0.1:
+				new_nose = _tangent(Vector3.FORWARD, n)
+	new_nose = new_nose.normalized()
+	s.global_basis = Basis.looking_at(new_nose, n)
+
+	var along := v_t.dot(new_nose)
+	s.velocity = new_nose * signf(along) * v_t.length()
 	s.grounded = true
+	s.surface_kind = c.kind if c.hit else Surface.Kind.FLAT
 	s.air_time = 0.0
 	s.jumps_used = 0
 	s.jump_hold_left = 0.0
-	# Wheels only roll along the nose.
-	var flat_nose := s.nose()
-	s.velocity = flat_nose * s.velocity.dot(flat_nose)
+	s.ang_vel = Vector3.ZERO
+	s.landings += 1
+	s.last_landing_clean = clean
+	if c.hit and absf(c.distance) > 0.001:
+		s.move_and_collide(-n * c.distance)
+
+
+# --- Surface queries ------------------------------------------------------
+
+## Finds the rideable surface under the board, using its current up.
+## [param travel] is the velocity, used to measure curvature ahead.
+static func probe(s: Skater, travel: Vector3) -> Contact:
+	var c := probe_along(s, s.global_position, s.up())
+	if not c.hit:
+		return c
+	var space := s.get_world_3d().direct_space_state
+	var up := s.up()
+	var travel_sign := -1.0 if travel.dot(s.nose()) < 0.0 else 1.0
+	var front := Vector3.ZERO
+	var back := Vector3.ZERO
+	var n_front := 0
+	var n_back := 0
+	for off in WHEEL_OFFSETS:
+		var wp := s.global_transform * off
+		var r := _ray(space, s, wp + up * PROBE_LIFT, wp - up * SNAP_DISTANCE)
+		if r.is_empty() or not Surface.is_rideable(Surface.kind_of(r.collider)):
+			continue
+		var wn: Vector3 = r.normal
+		if wn.dot(c.normal) < cos(MAX_NORMAL_STEP):
+			continue
+		if (off.z < 0.0) == (travel_sign > 0.0):
+			front += wn
+			n_front += 1
+		else:
+			back += wn
+			n_back += 1
+	# Orientation follows the center and leading wheels, so the board meets
+	# a transition a little early and leaves a lip at the lip's full angle.
+	c.normal = (c.normal + front).normalized()
+	if n_front > 0 and n_back > 0:
+		var dir := _tangent(travel, c.normal)
+		if dir.length_squared() > 1e-6:
+			c.curvature = (front / n_front - back / n_back).dot(dir.normalized()) / WHEELBASE
+	return c
+
+
+## Casts one ray from [param origin] along -[param up] and reports the
+## rideable surface it finds, if any.
+static func probe_along(s: Skater, origin: Vector3, up: Vector3) -> Contact:
+	var c := Contact.new()
+	var space := s.get_world_3d().direct_space_state
+	var r := _ray(space, s, origin + up * PROBE_LIFT, origin - up * SNAP_DISTANCE)
+	if r.is_empty():
+		return c
+	c.kind = Surface.kind_of(r.collider)
+	var n: Vector3 = r.normal
+	if not Surface.is_rideable(c.kind) or n.dot(up) < cos(MAX_NORMAL_STEP):
+		return c
+	c.hit = true
+	c.point = r.position
+	c.normal = n
+	c.distance = (origin - c.point).dot(n)
+	return c
+
+
+## Normal of the rideable surface the skater will hit within [param horizon]
+## seconds along its ballistic path, or ZERO.
+static func predict_landing_normal(s: Skater, horizon: float, gravity: float) -> Vector3:
+	var space := s.get_world_3d().direct_space_state
+	var steps := 6
+	var prev := s.global_position
+	for i in range(1, steps + 1):
+		var tt := horizon * i / steps
+		var p := s.global_position + s.velocity * tt + Vector3.DOWN * 0.5 * gravity * tt * tt
+		var r := _ray(space, s, prev, p)
+		if not r.is_empty():
+			return r.normal if Surface.is_rideable(Surface.kind_of(r.collider)) else Vector3.ZERO
+		prev = p
+	return Vector3.ZERO
+
+
+static func _ray(space: PhysicsDirectSpaceState3D, s: Skater, from: Vector3, to: Vector3) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(from, to, Surface.LAYER_WORLD | Surface.LAYER_SKATER_ONLY, [s.get_rid()])
+	return space.intersect_ray(q)
+
+
+# --- Math helpers ---------------------------------------------------------
+
+static func _tangent(v: Vector3, n: Vector3) -> Vector3:
+	return v - n * v.dot(n)
+
+
+## Turns the board so its up matches [param n] with the smallest rotation,
+## keeping the heading as close as possible.
+static func _align_up(s: Skater, n: Vector3) -> void:
+	var up := s.up()
+	if up.is_equal_approx(n):
+		return
+	var q := Quaternion(up, n)
+	s.global_basis = (Basis(q) * s.global_basis).orthonormalized()
+
+
+## Like [method _align_up] but turns at most [param max_angle].
+static func _rotate_up_toward(s: Skater, n: Vector3, max_angle: float) -> void:
+	var up := s.up()
+	var angle := up.angle_to(n)
+	if angle < 1e-4:
+		return
+	var axis := up.cross(n)
+	if axis.length_squared() < 1e-8:
+		axis = s.global_basis.x
+	s.global_basis = (Basis(axis.normalized(), minf(angle, max_angle)) * s.global_basis).orthonormalized()

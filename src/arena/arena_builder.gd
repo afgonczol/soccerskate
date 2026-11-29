@@ -222,8 +222,8 @@ func _add_swept(parent: Node3D, path: Array[PackedVector3Array], profile: Array[
 			var nb := _profile_normal(normals[j], profile[k])
 			var nc := _profile_normal(normals[j], profile[k + 1])
 			var nd := _profile_normal(normals[i], profile[k + 1])
-			_add_tri(st, faces, a, b, c, na, nb, nc)
-			_add_tri(st, faces, a, c, d, na, nc, nd)
+			Geo.add_tri(st, faces, a, b, c, na, nb, nc)
+			Geo.add_tri(st, faces, a, c, d, na, nc, nd)
 	st.set_material(mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -242,26 +242,6 @@ func _profile_point(wall_point: Vector3, outward: Vector3, p: Vector4) -> Vector
 
 func _profile_normal(outward: Vector3, p: Vector4) -> Vector3:
 	return (-outward * p.z + Vector3.UP * p.w).normalized()
-
-
-## Adds a triangle wound so its front face points along the given normals.
-## Godot treats clockwise triangles as front-facing, which means the cross
-## product (b - a) × (c - a) points away from the front.
-func _add_tri(st: SurfaceTool, faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3,
-		na: Vector3, nb: Vector3, nc: Vector3) -> void:
-	if (b - a).cross(c - a).length_squared() < 1e-12:
-		return
-	if (b - a).cross(c - a).dot(na + nb + nc) > 0.0:
-		var tmp := b
-		b = c
-		c = tmp
-		var ntmp := nb
-		nb = nc
-		nc = ntmp
-	for v: Array in [[a, na], [b, nb], [c, nc]]:
-		st.set_normal(v[1])
-		st.add_vertex(v[0])
-		faces.append(v[0])
 
 
 func _static_body(body_name: String, kind: Surface.Kind) -> StaticBody3D:

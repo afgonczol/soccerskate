@@ -1,7 +1,8 @@
 # Goal Kickflip: Design & Technical Plan
 
-> Status: **draft v0.6** (Phase 0 built: project, tick loop, greybox arena,
-> tuning panel, tests). "Goal Kickflip" is the working title. Every number in this doc is a starting guess, to be tuned in
+> Status: **draft v0.7** (Phases 0–1 built: project, tick loop, greybox
+> arena, tuning panel, tests; skate feel, ramps, air control, netcode sync
+> spike). "Goal Kickflip" is the working title. Every number in this doc is a starting guess, to be tuned in
 > playtests.
 
 ## 1. Pitch
@@ -68,6 +69,13 @@ That trade-off is the game's strategic layer.
   quarter pipes.
 - **Ramp assist**: curved transitions lose less speed than real physics
   would, so normal speed gives moderate air and boosted speed gives huge air.
+  *Built as:* gravity along rideable surfaces is ~6 m/s² instead of the
+  15 m/s² in the air, and velocity is rotated onto each new surface angle
+  rather than projected, so curves themselves cost no speed. At cruise speed
+  you clear the 6 m coping by about a meter; boosted, by about 10 m.
+- **Launching**: you leave a surface when it runs out (a kicker lip, the
+  coping) or curves away faster than gravity can hold you (a hump at boosted
+  speed). Riding slowly sideways across a near-vertical wall drops you off.
 - Air height scales with launch speed squared, so doubling your speed into a
   ramp gives about 4x the height. Ramps give you height **without spending
   boost in the air**.
@@ -351,6 +359,13 @@ docs/              this file
     get specific lag testing.
 - This is why the ball uses custom physics: Godot's built-in rigid bodies
   can't easily be rewound and re-simulated.
+- **Phase 1 sync spike** (`tools/run_sync_spike.sh`, two headless instances
+  with bot inputs through a delay/loss proxy, 2% loss): the client's own
+  skater matches the host *exactly* at both ~100 ms and ~200 ms round trip,
+  so the simulation is deterministic across peers. The remote skater,
+  predicted by repeating its last input, is off by 6 cm p95 at 100 ms
+  (22 cm at 200 ms), with brief ~0.4–0.75 m spikes when a jump or boost
+  starts. Those spikes are what visual smoothing will need to hide.
 - **The host decides discrete events**: goals, knockdowns, and boost awards.
   Clients may show boost gains right away, but **goals are only shown once
   the host confirms**, to avoid phantom goals.
@@ -457,6 +472,8 @@ rather than retrofitted.
 | Jump | instant pop, hold up to ~0.2 s for higher | |
 | Second jump window | ~1.5 s after leaving the ground | |
 | Skater gravity | ~15 m/s² | higher than real for snappy arcade feel |
+| Gravity along ramps | ~6 m/s² | the ramp assist |
+| Air rotation | pitch 5, yaw 4.5, roll 5.5 rad/s | reached in ~0.2 s, damps the same way |
 | Ball gravity | ~0.6× skater | floaty |
 | Ball diameter | ~2 m | |
 | Ball max speed | ~30 m/s | |

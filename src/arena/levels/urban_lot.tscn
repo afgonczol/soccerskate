@@ -1,6 +1,7 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://src/arena/arena_builder.gd" id="1_builder"]
+[ext_resource type="Script" path="res://src/arena/ramp_piece.gd" id="2_ramp"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_noon"]
 sky_top_color = Color(0.27, 0.52, 0.86, 1)
@@ -24,6 +25,40 @@ tonemap_mode = 4
 
 [node name="Layout" type="Node3D" parent="."]
 script = ExtResource("1_builder")
+
+[node name="Features" type="Node3D" parent="."]
+
+[node name="KickerNE" type="Node3D" parent="Features"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0, 12)
+script = ExtResource("2_ramp")
+
+[node name="KickerSE" type="Node3D" parent="Features"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 24, 0, -12)
+script = ExtResource("2_ramp")
+
+[node name="KickerNW" type="Node3D" parent="Features"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 0, 12)
+script = ExtResource("2_ramp")
+
+[node name="KickerSW" type="Node3D" parent="Features"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -24, 0, -12)
+script = ExtResource("2_ramp")
+
+[node name="HumpE" type="Node3D" parent="Features"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, 5)
+script = ExtResource("2_ramp")
+shape = 1
+width = 6.0
+height = 0.8
+length = 10.0
+
+[node name="HumpW" type="Node3D" parent="Features"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, 5)
+script = ExtResource("2_ramp")
+shape = 1
+width = 6.0
+height = 0.8
+length = 10.0
 
 [node name="Spawns" type="Node3D" parent="."]
 

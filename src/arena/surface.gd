@@ -11,6 +11,8 @@ enum Kind {
 	RAMP,
 	## Fence above the bowl. Not rideable; things bounce off it.
 	FENCE,
+	## Sides and backs of trick features. Not rideable; you bump into them.
+	WALL,
 	## Invisible ceiling barrier.
 	CEILING,
 }
