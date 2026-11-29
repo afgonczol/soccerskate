@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TrickDef" format=3]
+
+[ext_resource type="Script" path="res://src/skater/tricks/trick_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+display_name = "5-0"
+kind = 2
+direction = 2
+points = 150.0
+points_per_second = 100.0
+max_hold = 10.0
+board_pitch_deg = 9.0

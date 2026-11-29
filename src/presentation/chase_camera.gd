@@ -25,6 +25,9 @@ extends Camera3D
 var _yaw: float = 0.0
 var _focus: Vector3
 var _initialized := false
+## Sideways shift while grinding the coping, so the camera stays over the
+## bowl instead of in the fence.
+var _side_offset := Vector3.ZERO
 
 
 func _process(delta: float) -> void:
@@ -49,6 +52,13 @@ func _process(delta: float) -> void:
 	var back := Vector3(sin(yaw), 0.0, cos(yaw))
 	var look_point := _focus + Vector3.UP * look_height
 	var cam_pos := look_point + back * distance + Vector3.UP * (height - look_height)
+	var side := Vector3.ZERO
+	if target.is_grinding():
+		var rails := GrindRail.all(target)
+		if target.grind_rail < rails.size():
+			side = (rails[target.grind_rail] as GrindRail).exit_side_at(target.grind_s) * 3.0
+	_side_offset = _side_offset.lerp(side, 1.0 - exp(-4.0 * delta))
+	cam_pos += _side_offset
 
 	# Pull in rather than end up behind a wall or the fence.
 	var q := PhysicsRayQueryParameters3D.create(look_point, cam_pos, Surface.LAYER_WORLD)

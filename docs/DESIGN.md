@@ -1,8 +1,9 @@
 # Goal Kickflip: Design & Technical Plan
 
-> Status: **draft v0.8** (Phases 0–1 built: project, tick loop, greybox
+> Status: **draft v0.9** (Phases 0–2 built: project, tick loop, greybox
 > arena, tuning panel, tests; skate feel, ramps, air control, netcode sync
-> spike. A first look pass from Phase 7 came early: §8, §11). "Goal Kickflip" is the working title. Every number in this doc is a starting guess, to be tuned in
+> spike; tricks, grinds, manuals, combos and the boost loop. A first look
+> pass from Phase 7 came early: §8, §11). "Goal Kickflip" is the working title. Every number in this doc is a starting guess, to be tuned in
 > playtests.
 
 ## 1. Pitch
@@ -146,6 +147,36 @@ Trick names are standard skating vocabulary. Tricks are data files
 - **Style goal**: scoring off a Ball Touch mid-combo gets a banner and a
   boost bonus. This is pure flair and the goal still counts as 1.
 
+*Built as (Phase 2):*
+- **Trick list**: flips (neutral Kickflip, right Heelflip, down Pop
+  Shove-It, left Varial Kickflip, up Impossible), grabs (Method, Nosegrab,
+  Tailgrab, Indy, Melon), grinds (50-50, Nosegrind, 5-0, Boardslide,
+  Lipslide) and manuals (Manual, Nose Manual), one `.tres` each under
+  `data/tricks/`, listed in `trick_book.tres`. Spins (100 per 180°), body
+  flips (400 per turn) and rolls (300 per turn) are counted from real air
+  rotation, with ~45°/50° of leeway.
+- **Grabs** score 100 plus 150 per second held (up to 3 s); landing while
+  holding one, or within 0.1 s of letting go, is a bail.
+- **Up/down on the stick picks the trick but also pitches the board**, so
+  while a flip plays or a grab is held, stick pitch is damped to 20%
+  (tunable). Without this, holding down for a Tailgrab pitched the landing
+  into a bail. Yaw is untouched, so grab + spin works.
+- **Grinds**: hold grind within ~1 m of a rail (even from 0.6 m below, to
+  hop onto ledges) moving at least 3 m/s along it. The board slides along
+  the rail keeping its speed (boost works), until you jump off, run off the
+  end, slow down, or lose balance. Rails have no colliders.
+- **Manuals**: land holding grind, or press grind on the ground. No pushing
+  while manualing (on a keyboard, W/S are the balance).
+- **Balance meter** (grinds and manuals): an inverted pendulum that starts
+  slightly off center and grows less stable the longer you hold. The stick
+  (left/right on grinds, up/down on manuals) pushes it; counter by pressing
+  against the lean. Past either end is a bail.
+- **Boost conversion**: `boost = 20 × (score / 1000)^0.6`. A single ramp
+  kickflip pays ~5, a kickflip + 50-50 + grab line ~23, a 20,000 combo ~120.
+- **Repeat penalty** counts the same trick earlier in the combo and in
+  combos banked within the last 5 s. Spins frontside and backside are
+  different tricks.
+
 **Boost tank: no hard cap, diminishing returns above 100**
 - Up to 100, boost is gained 1:1.
 - Above 100, gains are **logarithmic**: each extra point earned is worth less
@@ -240,6 +271,10 @@ it is generated from a seed by `UrbanScenery`, with no colliders.
 - **Rails and thin features are skater-only collision**, so the ball passes
   through instead of making weird bounces.
 - Every surface is tagged **ramp** or **flat** for the launch-type rule (§5).
+- *Built so far:* each sideline has two kickers facing each other, a
+  12 m flat rail at 0.6 m between them (kicker → rail is the classic line),
+  and a 14 m grind ledge (0.45 m, rideable top, steel edges) nearer
+  midfield. The coping is a grind line all the way around.
 - Built as modular greybox pieces first, with rails as editable curves
   (Path3D), so layouts are fast to iterate.
 
@@ -264,9 +299,9 @@ it is generated from a seed by `UrbanScenery`, with no colliders.
 | Brake / powerslide | LT | S (+ A/D) |
 | Air roll (hold, in the air) | LT | Left Ctrl |
 | Jump / ollie (tap again in the air = second jump) | A | Space |
-| Flip trick | X | Q |
-| Grab trick | Y | E |
-| Grind / manual | B | F |
+| Flip trick (+ stick direction) | X | Q (+ WASD) |
+| Grab trick (+ stick direction, hold) | Y | E (+ WASD) |
+| Grind (hold near a rail) / manual (hold on landing) | B | F |
 | Kick | LB | Left mouse |
 | Boost | RB | Shift or right mouse |
 | Camera / ball cam toggle | Right stick / R3 | Mouse / C |
@@ -506,6 +541,10 @@ rather than retrofitted.
 | Ball max speed | ~40 m/s | scaled with skater speeds; tune in Phase 3 |
 | Bowl wall height / ceiling | ~6 m / ~32 m | wall has vert section + coping |
 | Clean landing tolerance | ~40° board tilt, ~45° heading | forgiving |
+| Combo → boost | 20 × (score / 1000)^0.6 | flattens big combos |
+| Repeat penalty | ×1, ×0.75, ×0.5, ×0.25, ×0.1 | window 5 s |
+| Grind snap | 1 m, from ≥ 3 m/s along the rail | |
+| Trick pitch damping | 20% | while a flip/grab plays |
 | Kick cooldown | ~0.5 s | |
 | Knockdown threshold | ~24 m/s closing speed | roughly "boosting" |
 | Knockdown get-up / immunity | ~0.5 s / ~1 s | get-up ≤ 1 s |

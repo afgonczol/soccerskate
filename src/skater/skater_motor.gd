@@ -13,6 +13,12 @@ extends RefCounted
 ##
 ## In the air, the stick drives RL-style rotation, and with the stick neutral
 ## the board auto-aligns to where it will land.
+##
+## Holding grind near a GrindRail locks the board onto it; it then slides
+## along the rail until you jump off, the rail ends, or you lose balance
+## (TrickSystem runs the balance). Tricks hook in through TrickSystem's
+## on_* functions at the moments that matter: leaving the ground, landing,
+## and getting on or off a rail.
 
 ## Rays start this far above the board, along its up.
 const PROBE_LIFT := 0.5
@@ -51,7 +57,10 @@ class Contact:
 
 
 static func step(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> void:
-	if s.grounded:
+	s.grind_cooldown = maxf(s.grind_cooldown - dt, 0.0)
+	if s.is_grinding():
+		_grind(s, inp, t, dt)
+	elif s.grounded:
 		_ground(s, inp, t, dt)
 	else:
 		_air(s, inp, t, dt)
@@ -60,13 +69,16 @@ static func step(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> voi
 # --- Ground ---------------------------------------------------------------
 
 static func _ground(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> void:
+	if _try_lock_rail(s, inp, t):
+		_grind(s, inp, t, dt)
+		return
 	var n := s.up()
 	var speed := s.forward_speed()
 	var abs_speed := absf(speed)
 
 	# Carve, sharper when powersliding. Rotating the board rotates the
 	# direction of travel with it, forward or fakie.
-	var sliding := inp.brake > 0.3 and absf(inp.steer.x) > 0.3 and abs_speed > 2.0
+	var sliding := inp.brake > 0.3 and absf(inp.steer.x) > 0.3 and abs_speed > 2.0 and not s.is_manualing()
 	var turn_rate := lerpf(t.turn_rate_slow, t.turn_rate_fast, clampf(abs_speed / t.max_ground_speed, 0.0, 1.0))
 	if sliding:
 		turn_rate *= t.powerslide_turn_mult
@@ -82,13 +94,18 @@ static func _ground(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> 
 	if yaw != 0.0:
 		s.global_basis = (Basis(n, yaw) * s.global_basis).orthonormalized()
 
+	# On a manual you're balancing on two wheels: no pushing or braking
+	# (on a keyboard, those keys are the balance).
+	var manual := s.is_manualing()
+	var push := 0.0 if manual else inp.push
+	var brake := 0.0 if manual else inp.brake
 	var boosting := s.is_boosting()
 	if boosting:
 		speed = minf(speed + t.boost_accel * dt, maxf(speed, t.max_ground_speed))
 		s.boost = maxf(s.boost - t.boost_drain * dt, 0.0)
-	elif inp.push > 0.0 and n.y >= PUSH_MAX_Y and absf(speed) < t.cruise_speed:
+	elif push > 0.0 and n.y >= PUSH_MAX_Y and absf(speed) < t.cruise_speed:
 		var dir := -1.0 if speed < -0.5 else 1.0
-		speed = clampf(speed + dir * t.push_accel * inp.push * dt, -t.cruise_speed, t.cruise_speed)
+		speed = clampf(speed + dir * t.push_accel * push * dt, -t.cruise_speed, t.cruise_speed)
 	elif absf(speed) > t.cruise_speed and n.y >= FLAT_Y:
 		speed = move_toward(speed, signf(speed) * t.cruise_speed, t.overspeed_decel * dt)
 	else:
@@ -96,8 +113,8 @@ static func _ground(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> 
 
 	if sliding:
 		speed = move_toward(speed, 0.0, t.powerslide_decel * dt)
-	elif inp.brake > 0.0 and not boosting:
-		speed = move_toward(speed, 0.0, t.brake_decel * inp.brake * dt)
+	elif brake > 0.0 and not boosting:
+		speed = move_toward(speed, 0.0, t.brake_decel * brake * dt)
 	speed = clampf(speed, -t.max_speed, t.max_speed)
 
 	s.velocity = s.nose() * speed
@@ -152,6 +169,7 @@ static func _leave_ground(s: Skater, t: SkaterTuning, jumped: bool) -> void:
 	# Rolling off something leaves only the second jump, like the cars.
 	s.jumps_used = 1
 	s.jump_hold_left = t.jump_hold_time if jumped else 0.0
+	TrickSystem.on_leave_ground(s, t)
 
 
 # --- Air ------------------------------------------------------------------
@@ -177,6 +195,10 @@ static func _air(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> voi
 		s.jumps_used = 2
 		s.jump_hold_left = 0.0
 
+	if _try_lock_rail(s, inp, t):
+		_grind(s, inp, t, dt)
+		return
+
 	_air_rotate(s, inp, t, dt)
 
 	s.velocity.y -= t.gravity * dt
@@ -191,13 +213,18 @@ static func _air(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> voi
 static func _air_rotate(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> void:
 	var stick := inp.steer
 	var rolling := inp.is_held(PlayerInput.AIR_ROLL)
-	# Local axes: x pitch (stick forward = nose down), y yaw, z roll.
-	var target := Vector3(-stick.y * t.air_pitch_rate, 0.0, 0.0)
+	# Local axes: x pitch (stick forward = nose down), y yaw, z roll. Up and
+	# down also pick flip and grab variants, so pitch is damped while one
+	# plays (spinning a grab is fine).
+	var pitch_scale := t.trick_pitch_control if s.flip_trick >= 0 or s.grab_trick >= 0 else 1.0
+	var target := Vector3(-stick.y * t.air_pitch_rate * pitch_scale, 0.0, 0.0)
 	if rolling:
 		target.z = -stick.x * t.air_roll_rate
 	else:
 		target.y = -stick.x * t.air_yaw_rate
 	s.ang_vel = s.ang_vel.move_toward(target, t.air_rot_accel * dt)
+	# Counted for spins and body flips. Auto-align below isn't.
+	s.seg_rot += s.ang_vel * dt
 	if s.ang_vel.length_squared() > 1e-8:
 		var rot := Basis(s.ang_vel.normalized(), s.ang_vel.length() * dt)
 		s.global_basis = (s.global_basis * rot).orthonormalized()
@@ -224,9 +251,10 @@ static func _move_air(s: Skater, t: SkaterTuning, dt: float) -> void:
 
 
 ## Puts the board back on its wheels on the surface it touched. Clean if the
-## board was within tolerance of the surface and the nose was lined up with
-## travel (forward or fakie); otherwise it's a bail. Either way you keep
-## rolling with your speed; a bail only costs the combo (Phase 2).
+## board was within tolerance of the surface, the nose was lined up with
+## travel (forward or fakie) and no flip or grab was still playing;
+## otherwise it's a bail. Either way you keep rolling with your speed; a
+## bail only costs the combo.
 static func _land(s: Skater, t: SkaterTuning, contact_normal: Vector3) -> void:
 	var c := probe_along(s, s.global_position, contact_normal)
 	var n := c.normal if c.hit else contact_normal
@@ -239,7 +267,7 @@ static func _land(s: Skater, t: SkaterTuning, contact_normal: Vector3) -> void:
 		var a := nose_t.angle_to(v_t)
 		var tol := deg_to_rad(t.land_heading_tolerance)
 		heading_ok = a <= tol or a >= PI - tol
-	var clean := tilt_ok and heading_ok
+	var clean := tilt_ok and heading_ok and TrickSystem.can_land_clean(s)
 
 	var new_nose := nose_t
 	if not clean or new_nose.length() < 0.1:
@@ -264,6 +292,108 @@ static func _land(s: Skater, t: SkaterTuning, contact_normal: Vector3) -> void:
 	s.last_landing_clean = clean
 	if c.hit and absf(c.distance) > 0.001:
 		s.move_and_collide(-n * c.distance)
+	TrickSystem.on_land(s, s.input, t, clean)
+
+
+# --- Grinding -------------------------------------------------------------
+
+## Locks onto the nearest rail in reach if grind is held. Returns true if it
+## did; the caller then runs this tick as a grind.
+static func _try_lock_rail(s: Skater, inp: PlayerInput, t: SkaterTuning) -> bool:
+	if not inp.is_held(PlayerInput.GRIND) or s.grind_cooldown > 0.0 or not TrickSystem.can_start_grind(s):
+		return false
+	var rails := GrindRail.all(s)
+	var pos := s.global_position
+	var best := -1
+	var best_d := t.grind_snap_radius
+	var best_u := 0.0
+	for i in rails.size():
+		var rail := rails[i] as GrindRail
+		var u := rail.closest_offset(pos)
+		var p := rail.point_at(u)
+		var d := pos.distance_to(p)
+		if d >= best_d or pos.y < p.y - t.grind_snap_below:
+			continue
+		if absf(s.velocity.dot(rail.tangent_at(u))) < t.grind_min_speed:
+			continue
+		best = i
+		best_d = d
+		best_u = u
+	if best < 0:
+		return false
+	var rail := rails[best] as GrindRail
+	var along := s.velocity.dot(rail.tangent_at(best_u))
+	s.grind_rail = best
+	s.grind_s = best_u
+	s.grind_dir = 1.0 if along >= 0.0 else -1.0
+	s.velocity = rail.tangent_at(best_u) * along
+	s.grounded = false
+	s.ang_vel = Vector3.ZERO
+	s.jumps_used = 0
+	s.jump_hold_left = 0.0
+	TrickSystem.on_grind_start(s, inp, t)
+	return true
+
+
+static func _grind(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> void:
+	var rails := GrindRail.all(s)
+	if s.grind_rail >= rails.size():
+		leave_rail(s, t, false, false)
+		return
+	var rail := rails[s.grind_rail] as GrindRail
+	var dir := rail.tangent_at(s.grind_s) * s.grind_dir
+	var speed := s.velocity.length()
+	speed -= dir.y * t.slope_gravity * dt
+	if s.is_boosting():
+		speed = minf(speed + t.boost_accel * dt, maxf(speed, t.max_ground_speed))
+		s.boost = maxf(s.boost - t.boost_drain * dt, 0.0)
+	else:
+		speed = move_toward(speed, 0.0, t.grind_decel * dt)
+	s.velocity = dir * speed
+
+	if s.just_pressed(PlayerInput.JUMP):
+		leave_rail(s, t, true, false)
+		_move_air(s, t, dt)
+		return
+	var u := s.grind_s + s.grind_dir * speed * dt
+	if rail.is_past_end(u) or speed < t.grind_min_speed * 0.5:
+		# Off the end (or too slow to stay on): carry on through the air.
+		s.global_position = rail.point_at(u)
+		leave_rail(s, t, false, false)
+		return
+	s.grind_s = rail.wrap_offset(u)
+	s.global_position = rail.point_at(s.grind_s)
+	dir = rail.tangent_at(s.grind_s) * s.grind_dir
+	s.velocity = dir * speed
+	var up := (Vector3.UP - dir * dir.y).normalized()
+	s.global_basis = Basis.looking_at(dir, up)
+
+
+## Takes the skater off its rail into the air, by jumping or not. Leaving a
+## rail counts as a ramp launch (DESIGN §5). [param bailed] means the
+## balance went: the combo is lost.
+static func leave_rail(s: Skater, t: SkaterTuning, jumped: bool, bailed: bool) -> void:
+	var rails := GrindRail.all(s)
+	var side := Vector3.ZERO
+	if s.grind_rail < rails.size():
+		side = (rails[s.grind_rail] as GrindRail).exit_side_at(s.grind_s)
+	s.grind_rail = -1
+	s.grind_cooldown = t.grind_cooldown
+	s.grounded = false
+	s.launch_kind = Surface.Kind.RAMP
+	s.air_time = 0.0
+	s.ang_vel = Vector3.ZERO
+	s.jumps_used = 1
+	s.jump_hold_left = 0.0
+	if side != Vector3.ZERO:
+		# Clear of the fence behind the coping.
+		s.global_position += side * 0.3
+	if jumped:
+		s.velocity += Vector3.UP * t.jump_speed + side * t.grind_exit_push
+		s.jump_hold_left = t.jump_hold_time
+	elif bailed:
+		s.velocity += side * 1.5
+	TrickSystem.on_rail_exit(s, t, bailed)
 
 
 # --- Surface queries ------------------------------------------------------

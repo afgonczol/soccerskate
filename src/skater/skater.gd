@@ -29,6 +29,29 @@ const STATE_PROPERTIES: Array[String] = [
 	":landings",
 	":last_landing_clean",
 	":prev_buttons",
+	":sim_ticks",
+	":seg_rot",
+	":flip_trick",
+	":flip_left",
+	":grab_trick",
+	":grab_time",
+	":grab_release_left",
+	":hold_trick",
+	":hold_time",
+	":balance",
+	":balance_vel",
+	":combo_keys",
+	":combo_points",
+	":recent_keys",
+	":recent_ticks",
+	":banks",
+	":last_bank_boost",
+	":last_bank_score",
+	":bails",
+	":grind_rail",
+	":grind_s",
+	":grind_dir",
+	":grind_cooldown",
 ]
 const INPUT_PROPERTIES: Array[String] = [
 	"Input:steer",
@@ -38,6 +61,8 @@ const INPUT_PROPERTIES: Array[String] = [
 ]
 
 @export var tuning: SkaterTuning
+## Button tricks this skater can do. Every peer must use the same book.
+@export var trick_book: TrickBook
 
 # --- Simulation state ---------------------------------------------------
 ## Angular velocity in the air, in the board's local frame (rad/s):
@@ -63,6 +88,55 @@ var last_landing_clean: bool = true
 ## Input buttons on the previous tick, for press detection.
 var prev_buttons: int = 0
 
+# --- Tricks & combo (TrickSystem, DESIGN §5) ---------------------------
+# Arrays here are replaced, never changed in place: netfox's history keeps
+# references to them.
+## Ticks simulated, a clock for the repeat penalty.
+var sim_ticks: int = 0
+## Rotation so far in this air segment, about the board's own axes (rad):
+## x pitch (body flips), y yaw (spins), z roll.
+var seg_rot: Vector3 = Vector3.ZERO
+## TrickBook index of the flip playing, or -1.
+var flip_trick: int = -1
+## Seconds until the flip finishes.
+var flip_left: float = 0.0
+## TrickBook index of the grab being held, or -1.
+var grab_trick: int = -1
+var grab_time: float = 0.0
+## Seconds since letting go of a grab during which landing still bails.
+var grab_release_left: float = 0.0
+## TrickBook index of the grind or manual in progress, or -1.
+var hold_trick: int = -1
+var hold_time: float = 0.0
+## Balance meter for grinds and manuals, -1..1. Past either end is a bail.
+var balance: float = 0.0
+var balance_vel: float = 0.0
+## The combo so far: trick keys (see ComboRules) and the points each scored,
+## already weighted by launch type and repeats.
+var combo_keys: PackedInt32Array = PackedInt32Array()
+var combo_points: PackedFloat32Array = PackedFloat32Array()
+## Tricks from recently banked combos, for the repeat penalty, and the
+## [member sim_ticks] they banked at.
+var recent_keys: PackedInt32Array = PackedInt32Array()
+var recent_ticks: PackedInt32Array = PackedInt32Array()
+## Combos landed so far, and what the last one paid. Presentation watches
+## these.
+var banks: int = 0
+var last_bank_boost: float = 0.0
+var last_bank_score: float = 0.0
+## Combos lost to bails so far.
+var bails: int = 0
+
+# --- Grinding (SkaterMotor) ---------------------------------------------
+## Index of the rail being ground in GrindRail.all(), or -1.
+var grind_rail: int = -1
+## Arc length along the rail (m).
+var grind_s: float = 0.0
+## +1 travelling toward increasing arc length, -1 the other way.
+var grind_dir: float = 1.0
+## Seconds before a rail can be locked onto again.
+var grind_cooldown: float = 0.0
+
 # Debug reset requested from outside the tick loop; applied on the next tick
 # so the rollback history sees it. Not part of the synced state.
 var _pending_reset: Variant = null
@@ -75,6 +149,8 @@ var _pending_reset: Variant = null
 func _ready() -> void:
 	if tuning == null:
 		tuning = SkaterTuning.new()
+	if trick_book == null:
+		trick_book = load("res://data/tricks/trick_book.tres")
 	boost = tuning.kickoff_boost
 	# Both nodes process their settings deferred, after this runs.
 	_rollback.state_properties = STATE_PROPERTIES.duplicate()
@@ -93,6 +169,7 @@ func simulate(dt: float) -> void:
 		reset_to(_pending_reset)
 		_pending_reset = null
 	SkaterMotor.step(self, input, tuning, dt)
+	TrickSystem.step(self, input, tuning, dt)
 	prev_buttons = input.buttons
 
 
@@ -120,6 +197,23 @@ func is_boosting() -> bool:
 	return input.is_held(PlayerInput.BOOST) and boost > 0.0
 
 
+func is_grinding() -> bool:
+	return grind_rail >= 0
+
+
+func is_manualing() -> bool:
+	return hold_trick >= 0 and grind_rail < 0
+
+
+## A grind or manual whose balance has tipped past either end.
+func balance_failed() -> bool:
+	return hold_trick >= 0 and absf(balance) >= 1.0
+
+
+func in_combo() -> bool:
+	return not combo_keys.is_empty() or hold_trick >= 0 or grab_trick >= 0
+
+
 ## Asks for a [method reset_to] on the next tick. Use this from outside the
 ## tick loop (debug keys, menus), since state changed between ticks is
 ## overwritten when netfox restores it.
@@ -140,5 +234,10 @@ func reset_to(xform: Transform3D) -> void:
 	jumps_used = 0
 	jump_hold_left = 0.0
 	prev_buttons = 0
+	TrickSystem.clear(self)
+	grind_rail = -1
+	grind_s = 0.0
+	grind_dir = 1.0
+	grind_cooldown = 0.0
 	if is_node_ready():
 		_interpolator.teleport()

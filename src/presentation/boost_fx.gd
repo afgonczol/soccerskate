@@ -1,8 +1,8 @@
 extends Node3D
 ## Board effects for a skater (docs/DESIGN.md §11): rocket flames, exhaust
 ## and a team-colored trail while boosting, a glow on the ground under it,
-## dust on landing and while powersliding. Child of the skater's visual, in
-## board space. Presentation only.
+## dust on landing and while powersliding. Lives under the skater's visual,
+## on the board (so it turns with flip tricks), in board space. Presentation only.
 
 const FLAME := preload("res://src/presentation/boost_flame.gdshader")
 const NOZZLES: Array[Vector3] = [Vector3(-0.055, 0.058, 0.44), Vector3(0.055, 0.058, 0.44)]
@@ -27,7 +27,10 @@ var _prev_landings := 0
 
 
 func _ready() -> void:
-	_skater = get_parent().get_parent() as Skater
+	var node := get_parent()
+	while node != null and not node is Skater:
+		node = node.get_parent()
+	_skater = node as Skater
 	if _skater != null:
 		_prev_landings = _skater.landings
 	var soft := _soft_texture()

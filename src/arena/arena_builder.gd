@@ -156,15 +156,29 @@ func _build_bowl(path: Array[PackedVector3Array]) -> void:
 
 
 func _build_coping(path: Array[PackedVector3Array]) -> void:
-	# Visual only for now; grinding on it comes in Phase 2.
 	var radius := 0.08
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.78, 0.8, 0.84)
 	mat.metallic = 0.9
 	mat.roughness = 0.28
 	var holder := _visual_holder("Coping")
-	_add_swept(holder, path, _tube_profile(Vector2(radius * 0.6, wall_height - radius * 0.6), radius, 12),
-			mat, false)
+	var center := Vector2(radius * 0.6, wall_height - radius * 0.6)
+	_add_swept(holder, path, _tube_profile(center, radius, 12), mat, false)
+
+	# The grind line along the top of the pipe. Jumping off it pushes you
+	# back over the bowl.
+	var rail := GrindRail.new()
+	rail.name = "CopingRail"
+	rail.closed = true
+	rail.show_bar = false
+	var line := PackedVector3Array()
+	var sides := PackedVector3Array()
+	for i in path[0].size():
+		line.append(_profile_point(path[0][i], path[1][i], Vector4(center.x, center.y + radius, 0, 0)))
+		sides.append(-path[1][i])
+	rail.exit_sides = sides
+	rail.points = line
+	holder.add_child(rail)
 
 
 func _build_fence(path: Array[PackedVector3Array]) -> void:
