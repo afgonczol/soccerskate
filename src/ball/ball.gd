@@ -25,7 +25,8 @@ const STATE_PROPERTIES: Array[String] = [
 @export var tuning: BallTuning
 
 # --- Simulation state ---------------------------------------------------
-## Angular velocity (rad/s, world space). Only turns the ball's look.
+## Angular velocity (rad/s, world space). Comes from surface friction and
+## changes how the ball bounces.
 var spin: Vector3 = Vector3.ZERO
 ## Held in place (kickoff countdown, after a goal).
 var frozen: bool = false
@@ -89,27 +90,39 @@ func simulate(dt: float) -> void:
 		if hit == null:
 			break
 		var n := hit.get_normal()
-		var vn := velocity.dot(n)
-		if vn < 0.0:
-			if -vn > t.rest_speed:
-				var kind := Surface.kind_of(hit.get_collider())
-				var e := t.fence_bounce if kind == Surface.Kind.FENCE or kind == Surface.Kind.CEILING else t.bounce
-				velocity -= (1.0 + e) * vn * n
-				bounces += 1
-			else:
-				velocity -= vn * n
+		if velocity.dot(n) < 0.0:
+			_bounce(n, Surface.kind_of(hit.get_collider()))
 			contact = n
 		motion = hit.get_remainder().slide(n)
 
-	if contact != Vector3.ZERO:
-		# Rolling: friction along the surface, and spin to match.
+	if contact != Vector3.ZERO and t.roll_decel > 0.0:
 		var vn := velocity.dot(contact)
 		var vt := (velocity - contact * vn).move_toward(Vector3.ZERO, t.roll_decel * dt)
 		velocity = vt + contact * vn
-		spin = contact.cross(velocity) / t.radius
 	velocity = velocity.limit_length(t.max_speed)
 	if spin.length_squared() > 1e-8:
 		global_basis = (Basis(spin.normalized(), spin.length() * dt) * global_basis).orthonormalized()
+
+
+## Rocket League's ball bounce: restitution along the normal, and friction
+## on the contact point's slip (travel plus spin), which trades between the
+## ball's speed and its spin. Slow impacts don't bounce, they roll.
+func _bounce(n: Vector3, kind: int) -> void:
+	var t := tuning
+	var vn := velocity.dot(n)
+	var v_perp := n * vn
+	var slip := velocity - v_perp + t.radius * n.cross(spin)
+	var e := 0.0
+	if -vn > t.rest_speed:
+		e = t.fence_bounce if kind == Surface.Kind.FENCE or kind == Surface.Kind.CEILING else t.bounce
+		bounces += 1
+	var dv_para := Vector3.ZERO
+	var slip_speed := slip.length()
+	if slip_speed > 1e-4:
+		dv_para = -minf(1.0, t.friction_slip_limit * absf(vn) / slip_speed) * t.surface_friction * slip
+	velocity += -(1.0 + e) * v_perp + dv_para
+	# A solid sphere: the friction impulse turns it by 5 / (2r) per m/s.
+	spin = (spin + 2.5 / t.radius * dv_para.cross(n)).limit_length(t.max_spin)
 
 
 ## Moves the ball by [param offset] without passing through walls (used to

@@ -390,8 +390,11 @@ func _update_pose(delta: float) -> void:
 		# Wobble with the balance meter.
 		lean_target = clampf(s.balance, -1.0, 1.0) * 0.45
 	_lean = lerpf(_lean, lean_target, 1.0 - exp(-8.0 * delta))
+	var whacking := s.is_whacking()
 	var pitch_target := 0.18 + (0.22 if boosting else 0.0) + (0.1 if inp.push > 0.3 and grounded else 0.0)
-	if grab_def:
+	if whacking:
+		pitch_target = 0.45
+	elif grab_def:
 		pitch_target = 0.75
 	elif s.is_manualing():
 		pitch_target = 0.1 - clampf(s.balance, -1.0, 1.0) * 0.3
@@ -411,6 +414,8 @@ func _update_pose(delta: float) -> void:
 		crouch_target = 0.85
 	if grab_def:
 		crouch_target = 1.0
+	if whacking:
+		crouch_target = 0.6
 	if s.landings != _prev_landings:
 		_crouch_vel += 5.5 if s.last_landing_clean else 8.0
 		_prev_landings = s.landings
@@ -432,7 +437,22 @@ func _update_pose(delta: float) -> void:
 	var feet_lift := 0.0
 	var yaw_target := 0.0
 	var flipping := flip_def != null
-	if flipping:
+	# Board whack: gripped by the tail and swung from over the shoulder down
+	# through the hit, in the swing direction.
+	var grip := Vector3.ZERO
+	if whacking:
+		var p := 1.0 - clampf(s.whack_left / maxf(s.tuning.whack_time, 0.01), 0.0, 1.0)
+		var d := s.global_basis.inverse() * s.whack_dir
+		d.y = 0.0
+		d = d.normalized() if d.length() > 0.1 else Vector3.FORWARD
+		var side := d.cross(Vector3.UP)
+		var theta := lerpf(deg_to_rad(125.0), deg_to_rad(-35.0), smoothstep(0.0, 0.6, p))
+		var u := d * cos(theta) + Vector3.UP * sin(theta)
+		grip = Vector3(0.1, 1.05, 0.0) + d * 0.25
+		var b := Basis.looking_at(u, u.cross(side))
+		board_target = Transform3D(b, grip - b * Vector3(0, DECK_BOTTOM, KICK_START + 0.12))
+		feet_lift = 0.25
+	elif flipping:
 		var p := 1.0 - clampf(s.flip_left / maxf(flip_def.duration, 0.01), 0.0, 1.0)
 		var e := smoothstep(0.0, 1.0, p)
 		var turns := flip_def.board_turns * TAU * e
@@ -450,7 +470,7 @@ func _update_pose(delta: float) -> void:
 		board_target = Transform3D(r, pivot - r * pivot)
 		if grinding:
 			yaw_target = deg_to_rad(hold_def.board_yaw_deg)
-	if flipping:
+	if flipping or whacking:
 		_board.transform = board_target
 	else:
 		_board.transform = _board.transform.interpolate_with(board_target, 1.0 - exp(-16.0 * delta))
@@ -493,7 +513,10 @@ func _update_pose(delta: float) -> void:
 	# way up to the hand.
 	var grab_hand := -1
 	var grab_target := Vector3.ZERO
-	if grab_def:
+	if whacking:
+		grab_hand = 1
+		grab_target = grip
+	elif grab_def:
 		grab_hand = 0 if grab_def.grab_point.z < -0.05 else 1
 		grab_target = board * grab_def.grab_point
 		var reach := UPPER_ARM + FOREARM - 0.04
@@ -508,7 +531,8 @@ func _update_pose(delta: float) -> void:
 	var feet: Array[Vector3] = [FRONT_FOOT, BACK_FOOT]
 	var hip_joints: Array[Vector3] = [hip_front, hip_back]
 	for i in 2:
-		var foot := (feet[i] if flipping else board * feet[i]) + Vector3.UP * feet_lift
+		var free_feet := flipping or whacking
+		var foot := (feet[i] if free_feet else board * feet[i]) + Vector3.UP * feet_lift
 		var ankle := foot + Vector3(0.0, ANKLE_UP, 0.0)
 		var splay := -1.0 if i == 0 else 1.0
 		var knee := _ik(hip_joints[i], ankle, THIGH, SHIN, Vector3(1.0, 0.3 if grab_def else 0.0, splay * 0.45))
@@ -517,7 +541,7 @@ func _update_pose(delta: float) -> void:
 		_knees[i].position = knee
 		# Shoes lie across the board, toes toward +X.
 		var shoe_basis := Basis(Vector3(0, 0, 1), -PI * 0.5) * Basis(Vector3(1, 0, 0), splay * 0.12)
-		if not flipping:
+		if not free_feet:
 			shoe_basis = board.basis * shoe_basis
 		_shoes[i].transform = Transform3D(shoe_basis, foot + Vector3(0.03, 0.055, 0))
 

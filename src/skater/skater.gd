@@ -58,6 +58,10 @@ const STATE_PROPERTIES: Array[String] = [
 	":immune_left",
 	":knockdowns",
 	":frozen",
+	":touching_ball",
+	":whack_left",
+	":whack_dir",
+	":whack_hit",
 ]
 const INPUT_PROPERTIES: Array[String] = [
 	"Input:steer",
@@ -158,6 +162,14 @@ var immune_left: float = 0.0
 var knockdowns: int = 0
 ## Held at the kickoff spot during the countdown.
 var frozen: bool = false
+## Touching the ball last tick (the extra hit punch only comes on first
+## contact).
+var touching_ball: bool = false
+## Board whack (second jump with the stick tilted): seconds left of the
+## swing, the direction it swings, and whether it has hit the ball yet.
+var whack_left: float = 0.0
+var whack_dir: Vector3 = Vector3.ZERO
+var whack_hit: bool = false
 
 # Debug reset requested from outside the tick loop; applied on the next tick
 # so the rollback history sees it. Not part of the synced state.
@@ -197,6 +209,7 @@ func simulate(dt: float) -> void:
 	kick_cooldown = maxf(kick_cooldown - dt, 0.0)
 	kick_window = maxf(kick_window - dt, 0.0)
 	immune_left = maxf(immune_left - dt, 0.0)
+	whack_left = maxf(whack_left - dt, 0.0)
 	if knocked_left > 0.0:
 		SkaterMotor.knocked_step(self, tuning, dt)
 		knocked_left = maxf(knocked_left - dt, 0.0)
@@ -233,6 +246,10 @@ func forward_speed() -> float:
 
 func is_boosting() -> bool:
 	return input.is_held(PlayerInput.BOOST) and boost > 0.0
+
+
+func is_whacking() -> bool:
+	return whack_left > 0.0
 
 
 func is_knocked_down() -> bool:
@@ -296,5 +313,9 @@ func reset_to(xform: Transform3D) -> void:
 	knocked_left = 0.0
 	immune_left = 0.0
 	frozen = false
+	touching_ball = false
+	whack_left = 0.0
+	whack_dir = Vector3.ZERO
+	whack_hit = false
 	if is_node_ready():
 		_interpolator.teleport()

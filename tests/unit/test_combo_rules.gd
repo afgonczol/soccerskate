@@ -39,9 +39,9 @@ func test_combo_boost_scale_matches_the_design() -> void:
 	var single := ComboRules.combo_boost(100.0, t.combo_boost_scale, t.combo_boost_exponent)
 	var decent := ComboRules.combo_boost(1500.0, t.combo_boost_scale, t.combo_boost_exponent)
 	var huge := ComboRules.combo_boost(20000.0, t.combo_boost_scale, t.combo_boost_exponent)
-	assert_between(single, 2.0, 8.0, "a single trick gives a little")
-	assert_between(decent, 20.0, 32.0, "a decent combo is about a quarter tank")
-	assert_gt(huge, 100.0, "a huge combo is a full tank or more")
+	assert_between(single, 5.0, 15.0, "a single trick gives a little")
+	assert_between(decent, 40.0, 64.0, "a decent combo is about half a tank")
+	assert_gt(huge, 200.0, "a huge combo is two tanks' worth or more")
 	# Flattens out: 200x the score is far less than 200x the boost.
 	assert_lt(huge / single, 40.0)
 

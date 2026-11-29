@@ -100,6 +100,14 @@ static func on_ball_touch(s: Skater, t: SkaterTuning) -> void:
 	_add(s, t, ComboRules.BALL_TOUCH_KEY, t.ball_touch_points)
 
 
+## The board whack takes the board in hand: a grab being held ends there
+## (it still scores).
+static func on_whack(s: Skater, t: SkaterTuning) -> void:
+	if s.grab_trick >= 0:
+		_finish_grab(s, t)
+		s.grab_release_left = 0.0
+
+
 ## Loses the combo (knockdowns).
 static func bail(s: Skater) -> void:
 	_bail(s)

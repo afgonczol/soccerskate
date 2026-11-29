@@ -39,10 +39,10 @@ func test_floatier_than_a_skater() -> void:
 func test_rolls_up_the_bowl_and_back_without_hopping() -> void:
 	ball.reset_to(Vector3(15, 1, 20))
 	world.step()
-	ball.velocity = Vector3(0, 0, 13)
+	ball.velocity = Vector3(0, 0, 8.5)
 	var max_y := 0.0
 	var left_surface := false
-	for i in 360:
+	for i in 480:
 		world.step()
 		max_y = maxf(max_y, ball.global_position.y)
 		# Rolling: never more than a hair off the floor or wall.
@@ -92,3 +92,34 @@ func test_frozen_ball_stays_put() -> void:
 	ball.frozen = true
 	world.step(30)
 	assert_eq(ball.global_position, Vector3(0, 5, 0))
+
+
+func test_rocket_league_numbers() -> void:
+	var t := BallTuning.new()
+	assert_eq(t.gravity, 6.5)
+	assert_eq(t.max_speed, 60.0)
+	assert_eq(t.bounce, 0.6)
+
+
+func test_sliding_ball_picks_up_topspin() -> void:
+	ball.reset_to(Vector3(0, 1.0, 0))
+	world.step()
+	ball.velocity = Vector3(10, -4, 0)
+	world.step(5)
+	# Rolling toward +X spins about -Z.
+	assert_lt(ball.spin.z, -1.0, "friction turns the slide into roll")
+	assert_lt(ball.velocity.x, 10.0, "and that costs some speed")
+
+
+func test_backspin_checks_a_bounce() -> void:
+	var ends: Array[float] = []
+	for spin_z: float in [0.0, 6.0]:
+		ball.reset_to(Vector3(0, 4, 0))
+		world.step()
+		ball.velocity = Vector3(8, -6, 0)
+		ball.spin = Vector3(0, 0, spin_z)  # +Z spin is backspin for travel along +X
+		world.step_until(func() -> bool: return ball.bounces > 0, 120)
+		world.step(2)
+		ends.append(ball.velocity.x)
+		ball.bounces = 0
+	assert_lt(ends[1], ends[0] - 1.0, "backspin bites on the bounce")

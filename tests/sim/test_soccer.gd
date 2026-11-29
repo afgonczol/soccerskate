@@ -256,3 +256,88 @@ func test_kickoff_spots_are_mirror_symmetric() -> void:
 			var tb := m.kickoff_transform(1, i, n)
 			assert_almost_eq(ta.origin, -Vector3(tb.origin.x, -tb.origin.y, tb.origin.z), Vector3.ONE * 1e-4)
 			assert_almost_eq(ta.basis.z, -tb.basis.z, Vector3.ONE * 1e-4)
+
+
+func test_ground_hits_drive_the_ball_low() -> void:
+	_line_up(a, 6.0, 23.0)
+	world.step_until(func() -> bool: return ball.velocity.length() > 1.0, 120)
+	world.step(2)
+	var v := ball.velocity
+	assert_between(v.length(), 28.0, 40.0, "Rocket League-ish: a full-speed hit sends a resting ball ~1.5x as fast")
+	assert_lt(v.y, v.length() * 0.35, "the punch is flattened, so the ball stays low")
+
+
+func test_whack_is_a_dodge_with_the_board() -> void:
+	var vy_before := s_jump(a, Vector2(0, 1))
+	assert_true(a.is_whacking())
+	assert_eq(a.jumps_used, 2)
+	assert_gt(-a.velocity.z, 5.0 + a.tuning.whack_dodge_speed - 0.5, "burst of speed toward the stick")
+	assert_lt(a.velocity.y, vy_before + 0.01, "no upward pop like a double jump")
+
+
+func test_sideways_whack_turns_the_board_to_its_new_travel() -> void:
+	s_jump(a, Vector2(1, 0))
+	var travel := Vector3(a.velocity.x, 0, a.velocity.z).normalized()
+	assert_almost_eq(absf(SkaterMotor.heading(a).dot(travel)), 1.0, 0.01)
+
+
+func test_neutral_second_jump_is_still_a_double_jump() -> void:
+	s_jump(a, Vector2.ZERO)
+	assert_false(a.is_whacking())
+	assert_gt(a.velocity.y, 4.0)
+
+
+func test_whack_hits_harder_than_the_body() -> void:
+	# Body hit from a short hop at 8 m/s.
+	_line_up(a, 2.0, 8.0)
+	a.input.set_values(Vector2.ZERO, 0.0, 0.0, JUMP)
+	world.step()
+	a.input.clear()
+	world.step_until(func() -> bool: return ball.velocity.length() > 1.0, 60)
+	world.step(2)
+	var body := ball.velocity.length()
+	_line_up(a, 30.0, 0.0)
+	ball.reset_to(Vector3(0, 1, 0))
+	world.step(3)
+	# Same approach, but whack it.
+	_line_up(a, 2.0, 8.0)
+	a.input.set_values(Vector2.ZERO, 0.0, 0.0, JUMP)
+	world.step()
+	a.input.set_values(Vector2(0, 1), 0.0, 0.0, 0)
+	world.step()
+	a.input.set_values(Vector2(0, 1), 0.0, 0.0, JUMP)
+	world.step()
+	a.input.clear()
+	world.step_until(func() -> bool: return ball.velocity.length() > 1.0, 60)
+	world.step(2)
+	assert_true(a.whack_hit)
+	assert_gt(ball.velocity.length(), body * 1.5)
+	assert_lt(ball.velocity.z, 0.0, "goes the way the board swung")
+	assert_true(ComboRules.BALL_TOUCH_KEY in a.combo_keys, "a whack in the air is a Ball Touch")
+	assert_true(ball.last_touch_style)
+
+
+func test_landing_mid_whack_is_clean() -> void:
+	s_jump(a, Vector2(1, 0))
+	assert_true(a.is_whacking())
+	world.step_until(func() -> bool: return a.grounded, 120)
+	assert_true(a.last_landing_clean)
+	assert_false(a.is_whacking())
+
+
+## Ollie, then second-jump with [param stick] a few ticks later, far from
+## the ball. Returns the vertical speed just before the second jump.
+func s_jump(s: Skater, stick: Vector2) -> float:
+	s.reset_to(Transform3D(Basis.IDENTITY, Vector3(20, 0.02, 20)))
+	world.settle(s)
+	s.velocity = s.nose() * 5.0
+	s.input.set_values(Vector2.ZERO, 0.0, 0.0, JUMP)
+	world.step()
+	s.input.set_values(stick, 0.0, 0.0, 0)
+	world.step(5)
+	# Gravity this coming tick, so the comparison is like for like.
+	var vy := s.velocity.y - s.tuning.gravity * SimWorld.DT
+	s.input.set_values(stick, 0.0, 0.0, JUMP)
+	world.step()
+	s.input.clear()
+	return vy

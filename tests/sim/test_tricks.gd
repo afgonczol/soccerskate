@@ -166,7 +166,8 @@ func test_spin_360_is_counted_from_real_rotation() -> void:
 	world.step(12)
 	s.input.set_values(Vector2(-1, 0), 0.0, 0.0, 0)
 	world.step_until(func() -> bool: return s.velocity.y < 0.5, 120)
-	s.input.set_values(Vector2(-1, 0), 0.0, 0.0, JUMP)
+	# A neutral stick on the second jump (tilted, it's a board whack).
+	s.input.set_values(Vector2.ZERO, 0.0, 0.0, JUMP)
 	world.step()
 	s.input.set_values(Vector2(-1, 0), 0.0, 0.0, 0)
 	world.step_until(func() -> bool: return s.seg_rot.y > TAU - 0.25 or s.grounded, 200)

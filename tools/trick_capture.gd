@@ -6,7 +6,8 @@ extends SceneTree
 ##   godot --script res://tools/trick_capture.gd -- --out=/tmp/trick --line=kicker
 ##
 ## Lines: kicker (kicker → kickflip → rail grind → jump + grab → land),
-## manual (ollie + flip → land into a manual), coping (coping grind).
+## manual (ollie + flip → land into a manual), coping (coping grind), whack
+## (ollie at the ball, board whack into it).
 ## (Untyped on purpose: --script compiles before autoloads exist.)
 
 var _args := {}
@@ -70,6 +71,8 @@ func _process(_delta: float) -> bool:
 			xf = Transform3D(Basis.IDENTITY, Vector3(34, 0.05, 32))
 		elif line == "manual":
 			xf = Transform3D(Basis.IDENTITY, Vector3(10, 0.05, 30))
+		elif line == "whack":
+			xf = Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 9))
 		elif line == "coping":
 			xf = Transform3D(Basis.looking_at(Vector3.FORWARD, Vector3.UP), Vector3(40.7, 6.6, 10))
 		_s.request_reset(xf)
@@ -78,6 +81,8 @@ func _process(_delta: float) -> bool:
 	if _s == null or _frame < 6:
 		return false
 	if _cam:
+		if not _cam.current:
+			_cam.make_current()
 		# Side-on, from the toe side, a few meters off.
 		var p = _s.get_node("Visual").global_position
 		var side = _s.global_basis.x
@@ -159,6 +164,31 @@ func _process(_delta: float) -> bool:
 						_in(Vector2.ZERO, 0)
 						_phase = 5
 						_done_at = _frame + 14
+		"whack":
+			match _phase:
+				0:
+					if _s.grounded:
+						_kick = 9.0
+						_phase = 1
+				1:
+					if _kick == null and _s.global_position.z < 4.2:
+						_in(Vector2.ZERO, J)
+						_phase = 2
+						_phase_tick = _s.sim_ticks
+				2:
+					_in(Vector2(0, 1), 0)
+					if _s.sim_ticks - _phase_tick >= 6:
+						_in(Vector2(0, 1), J)
+						_phase = 3
+				3:
+					_in(Vector2.ZERO, 0)
+					if _s.whack_left > 0.0 and _s.whack_left < 0.3:
+						_shot("1_swing")
+					if _s.whack_left > 0.0 and _s.whack_left < 0.18:
+						_shot("2_follow")
+					if _s.grounded:
+						_phase = 4
+						_done_at = _frame + 20
 		"coping":
 			match _phase:
 				0:
@@ -184,5 +214,7 @@ func _process(_delta: float) -> bool:
 	if _done_at > 0 and _frame >= _done_at:
 		_shot("9_landed")
 		print("banks ", _s.banks, " bails ", _s.bails, " boost ", _s.boost, " last ", _s.last_bank_score)
+		var b = _main.get_node("Ball")
+		print("ball ", b.global_position, " v ", b.velocity, " speed ", b.velocity.length())
 		return true
 	return _frame > 1500
