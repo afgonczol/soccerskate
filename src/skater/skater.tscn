@@ -7,9 +7,8 @@
 [ext_resource type="Script" path="res://addons/netfox/tick-interpolator.gd" id="5_interp"]
 [ext_resource type="Script" path="res://src/presentation/skater_visual.gd" id="6_visual"]
 
-[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
-radius = 0.35
-height = 1.8
+[sub_resource type="SphereShape3D" id="SphereShape3D_wheels"]
+radius = 0.3
 
 [node name="Skater" type="CharacterBody3D"]
 collision_layer = 2
@@ -18,8 +17,8 @@ script = ExtResource("1_skater")
 tuning = ExtResource("2_tuning")
 
 [node name="Collision" type="CollisionShape3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-shape = SubResource("CapsuleShape3D_body")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
+shape = SubResource("SphereShape3D_wheels")
 
 [node name="Input" type="Node" parent="."]
 script = ExtResource("3_input")
@@ -27,6 +26,7 @@ script = ExtResource("3_input")
 [node name="RollbackSynchronizer" type="Node" parent="." node_paths=PackedStringArray("root")]
 script = ExtResource("4_rbs")
 root = NodePath("..")
+enable_prediction = true
 
 [node name="TickInterpolator" type="Node" parent="." node_paths=PackedStringArray("root")]
 script = ExtResource("5_interp")

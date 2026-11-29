@@ -1,7 +1,8 @@
 # Goal Kickflip: Design & Technical Plan
 
-> Status: **draft v0.6** (Phase 0 built: project, tick loop, greybox arena,
-> tuning panel, tests). "Goal Kickflip" is the working title. Every number in this doc is a starting guess, to be tuned in
+> Status: **draft v0.7** (Phases 0–1 built: project, tick loop, greybox
+> arena, tuning panel, tests; skate feel, ramps, air control, netcode sync
+> spike). "Goal Kickflip" is the working title. Every number in this doc is a starting guess, to be tuned in
 > playtests.
 
 ## 1. Pitch
@@ -54,13 +55,13 @@ That trade-off is the game's strategic layer.
 ## 4. Movement & boost
 
 **Ground**
-- **Push** (hold accelerate) up to cruise speed (~10 m/s). Coasting slowly bleeds speed.
+- **Push** (hold accelerate) up to cruise speed (~14 m/s, about a Rocket League car without boost). Coasting slowly bleeds speed.
 - **Carve** by steering. The board heading turns and velocity follows it,
   since wheels kill most sideways sliding. Turn radius grows with speed.
 - **Powerslide** (brake + steer): a sharp turn that sheds speed. Essential
   for soccer, because you need to turn around fast to chase the ball.
 - **Boost**: thrusters on the board's tail push it forward, up to max speed
-  (~20 m/s) on the ground. Boost burns ~33 per second, so 100 boost lasts
+  (~28 m/s) on the ground. Boost burns ~33 per second, so 100 boost lasts
   ~3 s.
 
 **Ramps & walls**
@@ -68,6 +69,14 @@ That trade-off is the game's strategic layer.
   quarter pipes.
 - **Ramp assist**: curved transitions lose less speed than real physics
   would, so normal speed gives moderate air and boosted speed gives huge air.
+  *Built as:* gravity along rideable surfaces is ~6 m/s² instead of the
+  15 m/s² in the air, and velocity is rotated onto each new surface angle
+  rather than projected, so curves themselves cost no speed. At cruise speed
+  you clear the 6 m coping by about 4 m; with a boosted approach, by about
+  23 m (holding boost all the way up the wall reaches the ceiling).
+- **Launching**: you leave a surface when it runs out (a kicker lip, the
+  coping) or curves away faster than gravity can hold you (a hump at boosted
+  speed). Riding slowly sideways across a near-vertical wall drops you off.
 - Air height scales with launch speed squared, so doubling your speed into a
   ramp gives about 4x the height. Ramps give you height **without spending
   boost in the air**.
@@ -200,13 +209,15 @@ scenery.
 
 **Layout**
 
-- **Floor** ~60 × 84 m (to tune). Mirror-symmetric so neither team has
+- **Floor** ~82 × 102 m wall to wall, the same footprint as a Rocket League
+  field (raised from 60 × 84 after the first playtest, along with cruise
+  speed). Mirror-symmetric so neither team has
   better trick features.
 - **Perimeter = concrete bowl walls**: a curved transition into a short
   vert section, ~6 m tall, with grindable metal **coping** along the lip.
   Above that, a tall fence (chain-link or clear panels) keeps the ball and
   players in, and the ball bounces off it. The arena is open to the sky, so
-  the ceiling (~20 m up, high enough for aerials) is an invisible barrier
+  the ceiling (~32 m up, so a boosted wall launch has room before it) is an invisible barrier
   that flashes briefly when something hits it. The fence isn't rideable:
   the bowl is the skate surface and the coping is the grind line. Corners are rounded bowl
   corners, good for carving lines.
@@ -351,6 +362,13 @@ docs/              this file
     get specific lag testing.
 - This is why the ball uses custom physics: Godot's built-in rigid bodies
   can't easily be rewound and re-simulated.
+- **Phase 1 sync spike** (`tools/run_sync_spike.sh`, two headless instances
+  with bot inputs through a delay/loss proxy, 2% loss): the client's own
+  skater matches the host *exactly* at both ~100 ms and ~200 ms round trip,
+  so the simulation is deterministic across peers. The remote skater,
+  predicted by repeating its last input, is off by 6 cm p95 at 100 ms
+  (22 cm at 200 ms), with brief ~0.4–0.75 m spikes when a jump or boost
+  starts. Those spikes are what visual smoothing will need to hide.
 - **The host decides discrete events**: goals, knockdowns, and boost awards.
   Clients may show boost gains right away, but **goals are only shown once
   the host confirms**, to avoid phantom goals.
@@ -448,8 +466,8 @@ rather than retrofitted.
 | Value | Start | Notes |
 |---|---|---|
 | Sim tick | 60 Hz | fixed |
-| Cruise (push) speed | ~10 m/s | |
-| Max ground (boost) speed | ~20 m/s | |
+| Cruise (push) speed | ~14 m/s | raised from 10 after the first playtest |
+| Max ground (boost) speed | ~28 m/s | 2× cruise; absolute cap ~32 m/s |
 | Boost drain | ~33 per s | ~3 s per 100 |
 | Boost overcharge curve | `100 + 50 × ln(1 + (earned − 100)/50)` | linear below 100 |
 | Flat-launch trick value | ~25% | ramp launch = 100% |
@@ -457,12 +475,14 @@ rather than retrofitted.
 | Jump | instant pop, hold up to ~0.2 s for higher | |
 | Second jump window | ~1.5 s after leaving the ground | |
 | Skater gravity | ~15 m/s² | higher than real for snappy arcade feel |
+| Gravity along ramps | ~6 m/s² | the ramp assist |
+| Air rotation | pitch 5, yaw 4.5, roll 5.5 rad/s | reached in ~0.2 s, damps the same way |
 | Ball gravity | ~0.6× skater | floaty |
 | Ball diameter | ~2 m | |
-| Ball max speed | ~30 m/s | |
-| Bowl wall height / ceiling | ~6 m / ~20 m | wall has vert section + coping |
+| Ball max speed | ~40 m/s | scaled with skater speeds; tune in Phase 3 |
+| Bowl wall height / ceiling | ~6 m / ~32 m | wall has vert section + coping |
 | Clean landing tolerance | ~40° board tilt, ~45° heading | forgiving |
 | Kick cooldown | ~0.5 s | |
-| Knockdown threshold | ~17 m/s closing speed | roughly "boosting" |
+| Knockdown threshold | ~24 m/s closing speed | roughly "boosting" |
 | Knockdown get-up / immunity | ~0.5 s / ~1 s | get-up ≤ 1 s |
 | Match length | 5 min | golden-goal overtime |

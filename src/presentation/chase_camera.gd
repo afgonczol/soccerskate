@@ -1,12 +1,13 @@
 class_name ChaseCamera
 extends Camera3D
 ## Third-person chase camera (docs/DESIGN.md §11). Stays level with the
-## horizon no matter how the board rotates, and widens its FOV with speed.
-## Presentation only: reads the target, never touches simulation state.
+## horizon no matter how the board rotates, swings behind the direction of
+## travel, and widens its FOV with speed. Presentation only: reads the
+## target, never touches simulation state.
 
 @export var target: Skater
-@export var distance: float = 6.0
-@export var height: float = 2.2
+@export var distance: float = 6.5
+@export var height: float = 2.4
 ## Point the camera looks at, above the target's origin.
 @export var look_height: float = 1.2
 @export var base_fov: float = 75.0
@@ -14,11 +15,15 @@ extends Camera3D
 ## Speed at which the FOV reaches max_fov (m/s).
 @export var fov_full_speed: float = 23.0
 ## How quickly the camera swings behind the direction of travel (1/s).
-@export var follow_sharpness: float = 6.0
+@export var follow_sharpness: float = 5.0
+## How quickly the camera follows the target up and down (1/s). Lower is
+## smoother over pops and landings.
+@export var height_sharpness: float = 8.0
 ## Right-stick look: max yaw offset (radians).
 @export var look_yaw_range: float = PI * 0.75
 
 var _yaw: float = 0.0
+var _focus: Vector3
 var _initialized := false
 
 
@@ -26,33 +31,48 @@ func _process(delta: float) -> void:
 	if target == null:
 		return
 	var tpos := target.global_position
-	var desired_dir := _desired_direction()
-	var desired_yaw := atan2(-desired_dir.x, -desired_dir.z)
 	if not _initialized:
-		_yaw = desired_yaw
+		_focus = tpos
+		var dir0 := _desired_direction()
+		_yaw = atan2(-dir0.x, -dir0.z) if dir0 != Vector3.ZERO else 0.0
 		_initialized = true
-	_yaw = lerp_angle(_yaw, desired_yaw, 1.0 - exp(-follow_sharpness * delta))
+	_focus.x = tpos.x
+	_focus.z = tpos.z
+	_focus.y = lerpf(_focus.y, tpos.y, 1.0 - exp(-height_sharpness * delta))
+
+	var dir := _desired_direction()
+	if dir != Vector3.ZERO:
+		_yaw = lerp_angle(_yaw, atan2(-dir.x, -dir.z), 1.0 - exp(-follow_sharpness * delta))
 
 	var look_x := Input.get_axis(&"cam_left", &"cam_right")
 	var yaw := _yaw - look_x * look_yaw_range
 	var back := Vector3(sin(yaw), 0.0, cos(yaw))
-	var cam_pos := tpos + back * distance + Vector3.UP * height
+	var look_point := _focus + Vector3.UP * look_height
+	var cam_pos := look_point + back * distance + Vector3.UP * (height - look_height)
+
+	# Pull in rather than end up behind a wall or the fence.
+	var q := PhysicsRayQueryParameters3D.create(look_point, cam_pos, Surface.LAYER_WORLD)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		cam_pos = hit.position + (look_point - hit.position).normalized() * 0.3
+
 	global_position = cam_pos
-	look_at(tpos + Vector3.UP * look_height, Vector3.UP)
+	look_at(look_point, Vector3.UP)
 
 	var speed_frac := clampf(target.velocity.length() / fov_full_speed, 0.0, 1.0)
 	fov = lerpf(fov, lerpf(base_fov, max_fov, speed_frac * speed_frac), 1.0 - exp(-4.0 * delta))
 
 
-## Direction the camera wants to look along: horizontal travel direction when
-## moving, otherwise the board's nose.
+## Direction the camera wants to look along: horizontal travel when moving,
+## else the board's nose if it's roughly level. ZERO means "keep the current
+## heading", e.g. while riding straight up a wall.
 func _desired_direction() -> Vector3:
 	var v := target.velocity
 	v.y = 0.0
-	if v.length() > 2.0:
+	if v.length() > 3.0:
 		return v.normalized()
 	var n := target.nose()
 	n.y = 0.0
-	if n.length() < 0.1:
-		return Vector3.FORWARD
-	return n.normalized()
+	if n.length() > 0.5:
+		return n.normalized()
+	return Vector3.ZERO

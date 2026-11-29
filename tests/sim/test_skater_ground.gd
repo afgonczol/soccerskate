@@ -82,3 +82,30 @@ func _yaw_rate_at_speed(speed: float) -> float:
 	var before := s.nose()
 	world.step(10)
 	return before.signed_angle_to(s.nose(), Vector3.DOWN) / (10.0 / 60.0)
+
+
+func test_powerslide_turns_sharper_and_sheds_speed() -> void:
+	var carve := _turn_after(Vector2(1, 0), 0.0)
+	var carve_speed := absf(s.forward_speed())
+	var slide := _turn_after(Vector2(1, 0), 1.0)
+	var slide_speed := absf(s.forward_speed())
+	assert_gt(slide, carve * 1.6, "powerslide should turn much harder than a carve")
+	assert_lt(slide_speed, carve_speed - 1.5, "powerslide should cost speed")
+
+
+func test_push_works_fakie() -> void:
+	s.global_basis = Basis(Vector3.UP, PI) * s.global_basis
+	s.velocity = -s.nose() * 3.0
+	s.input.set_values(Vector2.ZERO, 1.0, 0.0, 0)
+	world.step(120)
+	assert_almost_eq(s.forward_speed(), -s.tuning.cruise_speed, 0.1)
+
+
+func _turn_after(steer: Vector2, brake: float) -> float:
+	s.reset_to(SimWorld.SPAWN)
+	world.settle(s)
+	s.velocity = s.nose() * 10.0
+	s.input.set_values(steer, 0.0, brake, 0)
+	var before := s.nose()
+	world.step(30)
+	return absf(before.signed_angle_to(s.nose(), Vector3.UP))
