@@ -286,7 +286,7 @@ static func probe(s: Skater, travel: Vector3) -> Contact:
 		var r := _ray(space, s, wp + up * PROBE_LIFT, wp - up * SNAP_DISTANCE)
 		if r.is_empty() or not Surface.is_rideable(Surface.kind_of(r.collider)):
 			continue
-		var wn: Vector3 = r.normal
+		var wn := Surface.normal_at(r)
 		if wn.dot(c.normal) < cos(MAX_NORMAL_STEP):
 			continue
 		if (off.z < 0.0) == (travel_sign > 0.0):
@@ -314,13 +314,14 @@ static func probe_along(s: Skater, origin: Vector3, up: Vector3) -> Contact:
 	if r.is_empty():
 		return c
 	c.kind = Surface.kind_of(r.collider)
-	var n: Vector3 = r.normal
+	var n := Surface.normal_at(r)
 	if not Surface.is_rideable(c.kind) or n.dot(up) < cos(MAX_NORMAL_STEP):
 		return c
 	c.hit = true
 	c.point = r.position
 	c.normal = n
-	c.distance = (origin - c.point).dot(n)
+	# Height above the actual (flat) triangle, so snapping lands on it.
+	c.distance = (origin - c.point).dot(r.normal)
 	return c
 
 
@@ -335,7 +336,7 @@ static func predict_landing_normal(s: Skater, horizon: float, gravity: float) ->
 		var p := s.global_position + s.velocity * tt + Vector3.DOWN * 0.5 * gravity * tt * tt
 		var r := _ray(space, s, prev, p)
 		if not r.is_empty():
-			return r.normal if Surface.is_rideable(Surface.kind_of(r.collider)) else Vector3.ZERO
+			return Surface.normal_at(r) if Surface.is_rideable(Surface.kind_of(r.collider)) else Vector3.ZERO
 		prev = p
 	return Vector3.ZERO
 

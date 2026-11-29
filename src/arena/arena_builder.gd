@@ -18,17 +18,17 @@ const GENERATED_META := &"arena_generated"
 
 @export_group("Field")
 ## Width (X) at the vertical wall face, in meters.
-@export_range(10.0, 200.0, 0.5) var field_width: float = 60.0:
+@export_range(10.0, 200.0, 0.5) var field_width: float = 82.0:
 	set(v):
 		field_width = v
 		_queue_build()
 ## Length (Z, goal to goal) at the vertical wall face, in meters.
-@export_range(10.0, 200.0, 0.5) var field_length: float = 84.0:
+@export_range(10.0, 200.0, 0.5) var field_length: float = 102.0:
 	set(v):
 		field_length = v
 		_queue_build()
 ## Radius of the rounded bowl corners, at the wall face.
-@export_range(1.0, 40.0, 0.5) var corner_radius: float = 14.0:
+@export_range(1.0, 40.0, 0.5) var corner_radius: float = 17.0:
 	set(v):
 		corner_radius = v
 		_queue_build()
@@ -46,7 +46,7 @@ const GENERATED_META := &"arena_generated"
 		transition_radius = v
 		_queue_build()
 ## Height of the invisible ceiling.
-@export_range(5.0, 60.0, 0.5) var ceiling_height: float = 20.0:
+@export_range(5.0, 60.0, 0.5) var ceiling_height: float = 32.0:
 	set(v):
 		ceiling_height = v
 		_queue_build()
@@ -207,9 +207,7 @@ func _add_swept(parent: Node3D, path: Array[PackedVector3Array], profile: Array[
 		mat: Material, collide: bool) -> void:
 	var points := path[0]
 	var normals := path[1]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var faces := PackedVector3Array()
+	var mesh := Geo.TriMesh.new()
 	var count := points.size()
 	for i in count:
 		var j := (i + 1) % count
@@ -222,18 +220,8 @@ func _add_swept(parent: Node3D, path: Array[PackedVector3Array], profile: Array[
 			var nb := _profile_normal(normals[j], profile[k])
 			var nc := _profile_normal(normals[j], profile[k + 1])
 			var nd := _profile_normal(normals[i], profile[k + 1])
-			Geo.add_tri(st, faces, a, b, c, na, nb, nc)
-			Geo.add_tri(st, faces, a, c, d, na, nc, nd)
-	st.set_material(mat)
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	parent.add_child(mi)
-	if collide:
-		var shape := ConcavePolygonShape3D.new()
-		shape.set_faces(faces)
-		var col := CollisionShape3D.new()
-		col.shape = shape
-		parent.add_child(col)
+			mesh.add_quad(a, b, c, d, na, nb, nc, nd)
+	mesh.build(parent, mat, collide)
 
 
 func _profile_point(wall_point: Vector3, outward: Vector3, p: Vector4) -> Vector3:

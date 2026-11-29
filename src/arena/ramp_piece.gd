@@ -83,9 +83,7 @@ func _profile() -> Array[Vector4]:
 
 func _build_surface(profile: Array[Vector4]) -> void:
 	var body := _body("Surface", Surface.Kind.RAMP)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var faces := PackedVector3Array()
+	var mesh := Geo.TriMesh.new()
 	var hw := width * 0.5
 	for i in profile.size() - 1:
 		var p0 := profile[i]
@@ -96,16 +94,13 @@ func _build_surface(profile: Array[Vector4]) -> void:
 		var b := Vector3(hw, p0.y, p0.x)
 		var c := Vector3(hw, p1.y, p1.x)
 		var d := Vector3(-hw, p1.y, p1.x)
-		Geo.add_tri(st, faces, a, b, c, n0, n0, n1)
-		Geo.add_tri(st, faces, a, c, d, n0, n1, n1)
-	_finish(body, st, faces, preload("res://src/arena/greybox.gdshader"))
+		mesh.add_quad(a, b, c, d, n0, n0, n1, n1)
+	mesh.build(body, _material(), true)
 
 
 func _build_walls(profile: Array[Vector4]) -> void:
 	var body := _body("Walls", Surface.Kind.WALL)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var faces := PackedVector3Array()
+	var mesh := Geo.TriMesh.new()
 	var hw := width * 0.5
 	for side in [-1.0, 1.0]:
 		var x: float = hw * side
@@ -117,8 +112,7 @@ func _build_walls(profile: Array[Vector4]) -> void:
 			var b := Vector3(x, p0.y, p0.x)
 			var c := Vector3(x, p1.y, p1.x)
 			var d := Vector3(x, 0, p1.x)
-			Geo.add_tri(st, faces, a, b, c, n, n, n)
-			Geo.add_tri(st, faces, a, c, d, n, n, n)
+			mesh.add_quad(a, b, c, d, n, n, n, n)
 	var last := profile[profile.size() - 1]
 	if last.y > 0.01:
 		# Vertical back behind the kicker's lip.
@@ -127,27 +121,18 @@ func _build_walls(profile: Array[Vector4]) -> void:
 		var b := Vector3(hw, 0, last.x)
 		var c := Vector3(hw, last.y, last.x)
 		var d := Vector3(-hw, last.y, last.x)
-		Geo.add_tri(st, faces, a, b, c, n, n, n)
-		Geo.add_tri(st, faces, a, c, d, n, n, n)
-	if faces.is_empty():
+		mesh.add_quad(a, b, c, d, n, n, n, n)
+	if mesh.is_empty():
 		body.free()
 		return
-	_finish(body, st, faces, preload("res://src/arena/greybox.gdshader"))
+	mesh.build(body, _material(), true)
 
 
-func _finish(body: StaticBody3D, st: SurfaceTool, faces: PackedVector3Array, shader: Shader) -> void:
+func _material() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
-	mat.shader = shader
+	mat.shader = preload("res://src/arena/greybox.gdshader")
 	mat.set_shader_parameter(&"base_color", Color(0.72, 0.7, 0.66))
-	st.set_material(mat)
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	body.add_child(mi)
-	var shape_res := ConcavePolygonShape3D.new()
-	shape_res.set_faces(faces)
-	var col := CollisionShape3D.new()
-	col.shape = shape_res
-	body.add_child(col)
+	return mat
 
 
 func _body(body_name: String, kind: Surface.Kind) -> StaticBody3D:

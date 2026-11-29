@@ -6,13 +6,13 @@ extends Resource
 
 @export_group("Ground")
 ## Top speed from pushing alone (m/s).
-@export_range(1.0, 30.0, 0.1) var cruise_speed: float = 10.0
+@export_range(1.0, 40.0, 0.1) var cruise_speed: float = 14.0
 ## Acceleration while pushing below cruise speed (m/s²).
 @export_range(0.0, 40.0, 0.1) var push_accel: float = 9.0
 ## Speed lost per second when coasting (m/s²).
 @export_range(0.0, 10.0, 0.05) var coast_decel: float = 0.8
 ## Speed lost per second above cruise speed when not boosting (m/s²).
-@export_range(0.0, 20.0, 0.1) var overspeed_decel: float = 2.5
+@export_range(0.0, 20.0, 0.1) var overspeed_decel: float = 3.5
 ## Deceleration from braking in a straight line (m/s²).
 @export_range(0.0, 60.0, 0.5) var brake_decel: float = 18.0
 ## Turn rate at standstill (rad/s).
@@ -37,11 +37,11 @@ extends Resource
 
 @export_group("Boost")
 ## Top ground speed while boosting (m/s).
-@export_range(1.0, 40.0, 0.1) var max_ground_speed: float = 20.0
+@export_range(1.0, 60.0, 0.1) var max_ground_speed: float = 28.0
 ## Absolute top speed anywhere (m/s).
-@export_range(1.0, 50.0, 0.1) var max_speed: float = 23.0
+@export_range(1.0, 60.0, 0.1) var max_speed: float = 32.0
 ## Thrust acceleration from boosting (m/s²).
-@export_range(0.0, 60.0, 0.5) var boost_accel: float = 20.0
+@export_range(0.0, 60.0, 0.5) var boost_accel: float = 28.0
 ## Boost burned per second while boosting.
 @export_range(0.0, 100.0, 0.5) var boost_drain: float = 33.3
 ## Boost every skater starts with at kickoff.

@@ -71,3 +71,24 @@ func test_rebuild_does_not_duplicate() -> void:
 	var before := world.arena.get_child_count()
 	world.arena.build()
 	assert_eq(world.arena.get_child_count(), before)
+
+
+func test_transition_normals_are_smooth() -> void:
+	# Sample the end wall's transition at many heights. The flat triangle
+	# normals step by several degrees; the smoothed ones should track the
+	# true curve closely.
+	var a := world.arena
+	var r := a.transition_radius
+	var worst := 0.0
+	for i in range(1, 40):
+		var theta := PI * 0.5 * i / 40.0
+		var h := r - r * cos(theta)
+		var hit := _ray(Vector3(3, h, 0), Vector3(3, h, 200))
+		assert_false(hit.is_empty())
+		# True normal at the hit point: its angle around the arc's center,
+		# which sits r in from the wall face and r up.
+		var d: float = a.field_length * 0.5 - hit.position.z
+		var hit_theta := atan2(r - d, r - hit.position.y)
+		var expected := Vector3(0, cos(hit_theta), -sin(hit_theta))
+		worst = maxf(worst, rad_to_deg(Surface.normal_at(hit).angle_to(expected)))
+	assert_lt(worst, 1.0, "smoothed normal should be within 1° of the true curve")

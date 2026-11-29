@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="SkaterTuning" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="SkaterTuning" format=3]
 
 [ext_resource type="Script" path="res://src/skater/skater_tuning.gd" id="1_tuning"]
 
 [resource]
 script = ExtResource("1_tuning")
+cruise_speed = 14.0

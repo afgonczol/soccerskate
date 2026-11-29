@@ -172,6 +172,13 @@ toggle_debug={
 ])
 }
 
+[layer_names]
+
+3d_physics/layer_1="world"
+3d_physics/layer_2="skaters"
+3d_physics/layer_3="ball"
+3d_physics/layer_4="skater_only"
+
 [netfox]
 
 general/clear_settings=false
@@ -182,16 +189,10 @@ rollback/history_limit=64
 rollback/input_redundancy=3
 rollback/enable_input_broadcast=false
 
-[layer_names]
-
-3d_physics/layer_1="world"
-3d_physics/layer_2="skaters"
-3d_physics/layer_3="ball"
-3d_physics/layer_4="skater_only"
-
 [physics]
 
 3d/physics_engine="Jolt Physics"
+jolt_physics_3d/queries/enable_ray_cast_face_index=true
 
 [rendering]
 

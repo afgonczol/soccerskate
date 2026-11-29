@@ -12,15 +12,17 @@ func before_each() -> void:
 	s = world.add_skater()
 
 
-## Faces the +Z end wall from z = [param z] at [param speed].
-func _approach_end_wall(speed: float, z: float = 20.0) -> void:
+## Faces the +Z end wall from [param dist] meters before its vert face, at
+## [param speed].
+func _approach_end_wall(speed: float, dist: float = 22.0) -> void:
+	var z := world.arena.field_length * 0.5 - dist
 	s.reset_to(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.02, z)))
 	world.settle(s)
 	s.velocity = s.nose() * speed
 
 
-## Rides into the end wall, holding [param buttons] until the board leaves
-## the ground. Returns {air_time, max_height}.
+## Rides into the end wall, pushing and holding [param buttons] on the flat
+## and letting go once on the ramp. Returns {air_time, max_height}.
 func _wall_ride(speed: float, buttons: int) -> Dictionary:
 	_approach_end_wall(speed)
 	s.boost = 100.0
@@ -28,7 +30,9 @@ func _wall_ride(speed: float, buttons: int) -> Dictionary:
 	var air := 0
 	var max_h := 0.0
 	var left := false
-	for i in 600:
+	for i in 900:
+		if s.up().y < 0.95:
+			s.input.clear()
 		world.step()
 		if not s.grounded:
 			left = true
@@ -41,7 +45,7 @@ func _wall_ride(speed: float, buttons: int) -> Dictionary:
 
 
 func test_cruise_speed_clears_the_coping_and_lands_back_in() -> void:
-	var r := _wall_ride(10.0, 0)
+	var r := _wall_ride(s.tuning.cruise_speed, 0)
 	assert_gt(r.max_height, world.arena.wall_height, "normal speed should give some air off the coping")
 	assert_true(s.grounded)
 	assert_true(s.last_landing_clean, "falling straight back down should land clean (fakie)")
@@ -51,10 +55,11 @@ func test_cruise_speed_clears_the_coping_and_lands_back_in() -> void:
 
 
 func test_boosted_approach_gives_about_double_air_time() -> void:
-	var cruise := _wall_ride(10.0, 0)
-	var boosted := _wall_ride(20.0, PlayerInput.BOOST)
+	var cruise := _wall_ride(s.tuning.cruise_speed, 0)
+	var boosted := _wall_ride(s.tuning.max_ground_speed, PlayerInput.BOOST)
 	assert_gt(boosted.air_time, cruise.air_time * 1.8, "boosting into the wall should give clearly bigger air")
 	assert_gt(boosted.max_height, cruise.max_height + 5.0)
+	assert_lt(boosted.max_height, world.arena.ceiling_height - 0.5, "a boosted approach shouldn't need to hit the ceiling")
 
 
 func test_transitions_keep_speed_apart_from_gravity() -> void:
@@ -62,7 +67,7 @@ func test_transitions_keep_speed_apart_from_gravity() -> void:
 	# because velocity is rotated onto each new facet, not projected.
 	s.tuning.coast_decel = 0.0
 	s.tuning.overspeed_decel = 0.0
-	_approach_end_wall(14.0, 37.0)
+	_approach_end_wall(14.0, 5.0)
 	var r := world.arena.transition_radius
 	world.step_until(func() -> bool: return s.global_position.y >= r, 300)
 	assert_true(s.grounded)
@@ -72,7 +77,7 @@ func test_transitions_keep_speed_apart_from_gravity() -> void:
 
 
 func test_stall_below_coping_and_roll_back_fakie() -> void:
-	_approach_end_wall(7.0, 36.0)
+	_approach_end_wall(7.0, 6.0)
 	var max_h := 0.0
 	var went_fakie := false
 	for i in 300:
@@ -137,14 +142,14 @@ func test_jump_off_a_ramp_still_counts_as_ramp() -> void:
 func test_hump_holds_at_cruise_and_launches_when_fast() -> void:
 	var hump := RampPiece.new()
 	hump.shape = RampPiece.Shape.HUMP
-	hump.width = 6.0
+	hump.width = 8.0
 	hump.height = 0.8
-	hump.length = 10.0
+	hump.length = 14.0
 	hump.position = Vector3(0, 0, 10)
 	world.add_child(hump)
 	await wait_physics_frames(1)
-	assert_eq(_air_ticks_over_hump(10.0), 0, "cruise speed should roll over the hump")
-	assert_gt(_air_ticks_over_hump(18.0), 3, "boosted speed should launch off the hump")
+	assert_eq(_air_ticks_over_hump(s.tuning.cruise_speed), 0, "cruise speed should roll over the hump")
+	assert_gt(_air_ticks_over_hump(s.tuning.max_ground_speed), 3, "boosted speed should launch off the hump")
 
 
 func _air_ticks_over_hump(speed: float) -> int:
