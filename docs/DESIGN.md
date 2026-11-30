@@ -1,12 +1,14 @@
 # Goal Kickflip: Design & Technical Plan
 
-> Status: **draft v0.11** (Phases 0–3 built: project, tick loop, greybox
+> Status: **draft v0.12** (Phases 0–4 built: project, tick loop, greybox
 > arena, tuning panel, tests; skate feel, ramps, air control, netcode sync
 > spike; tricks, grinds, manuals, combos and the boost loop; ball, goals,
-> kick, bumps and knockdowns, match rules, split-screen 1v1 and a test bot.
-> A first look pass from Phase 7 came early: §8, §11. After playtest 2 the
-> world was rescaled to Rocket League × 2: §6 "Scale"). "Goal Kickflip" is the working title. Every number in this doc is a starting guess, to be tuned in
-> playtests.
+> kick, bumps and knockdowns, match rules, split-screen 1v1 and a test bot;
+> online play by IP with a lobby, host-confirmed goals and a network
+> overlay. A first look pass from Phase 7 came early: §8, §11. After
+> playtest 2 the world was rescaled to Rocket League × 2: §6 "Scale").
+> "Goal Kickflip" is the working title. Every number in this doc is a
+> starting guess, to be tuned in playtests.
 
 ## 1. Pitch
 
@@ -545,6 +547,9 @@ docs/              this file
   predicted by repeating its last input, is off by 6 cm p95 at 100 ms
   (22 cm at 200 ms), with brief ~0.4–0.75 m spikes when a jump or boost
   starts. Those spikes are what visual smoothing will need to hide.
+  Re-run after the ×2 rescale (input broadcast on): own skater still
+  exact; remote 2 cm p95 at 100 ms and 23 cm at 200 ms, same 0.4–0.75 m
+  spikes.
 - **The host decides discrete events**: goals, knockdowns, and boost awards.
   Clients may show boost gains right away, but **goals are only shown once
   the host confirms**, to avoid phantom goals.
@@ -554,6 +559,67 @@ docs/              this file
 - **Split-screen**: up to 4 local players, each with their own viewport,
   camera, HUD, and input device. Local players *joining an online match*
   together is a stretch goal.
+
+*Built as (Phase 4):*
+- **Session and lobby.** `Net` (an autoload) hosts or joins over ENet,
+  6 players max. The host owns the lobby (`Lobby`): joins are balanced
+  across teams, players can switch if there's room, and the host picks the
+  team size (1v1–3v3) and whether bots fill empty slots. Starting turns the
+  lobby into a line-up, team A then team B, humans then bots. Every peer
+  builds the match from that same line-up, so node names and skater
+  indices agree everywhere. Joining mid-match isn't supported yet; a player
+  who leaves mid-match is taken over by a bot on the host.
+- **Authority.** The host owns all simulation state. Each player owns their
+  skater's input, and the host owns bot input. Inputs are broadcast (via the
+  host), so every peer predicts remote skaters by repeating their last
+  input. netfox re-simulates input-less nodes (ball, match) on every
+  rewound tick, in tree order after the skaters, so a late input that
+  changes a hit also changes the ball.
+- **Host-confirmed goals** (`MatchEvents`). The host keeps the match
+  result for each recent tick and confirms a goal once it has every remote
+  player's input up to that tick, then tells everyone. Scoreboards and goal
+  explosions only use confirmed goals, and the ball stays visible through
+  an unconfirmed one. In testing at 100 ms round trip, a client's
+  prediction flickered goal → no goal → goal over three ticks; it showed
+  exactly one goal, ~130 ms after first predicting it.
+- **Smoothing** (`NetSmoother`). When a rewind moves a remote skater or the
+  ball, it's drawn from where it was and eases onto the corrected position
+  (half-life 80 ms). Jumps over 8 m for skaters and 16 m for the ball are
+  treated as teleports (kickoff resets), since a mispredicted hit at
+  RL × 2 speeds can put the ball 12 m off.
+- **Wire format.** State goes out with lossless compact serializers
+  (`NetSchema`: f32 vectors and transforms, int32, bool, float64), within
+  1200-byte packets.
+- **Host cost.** netfox sends the host's state to every client for every
+  rewound tick, and that serialization dominated the host's frame.
+  A small patch to the bundled netfox (`rollback/sync_tail_ticks`, marked
+  "Goal Kickflip patch") sends only the ticks clients can use: the newest
+  one, plus the newest final tick for each input. Host rollback time
+  dropped ~40%.
+- **Lag tools.** The join screen's "Test lag" runs the client through a local
+  lag simulator (`LatencyProxy`). F2 shows ping, packet loss, each remote
+  player's input lag (host), rollback work and recent correction sizes.
+  `tools/run_net_match.sh` plays a real match with several headless
+  instances and compares them (CI runs a short one).
+- **Measured** (3v3 with 3 humans, all bots driving, +50 ms each way,
+  2% loss, three instances on one laptop, at RL × 2 scale):
+
+  | | p95 | max |
+  |---|---|---|
+  | Own skater, as shown vs. host | exact | 1.8–6.3 m |
+  | Other skaters | 17–18 cm | 4.8–7 m |
+  | Ball | exact | 11.6–12.6 m |
+
+  The maximums are single moments where a remote player's bump or hit
+  arrived late; that's what the smoothing hides. Both goals in the run were
+  confirmed on every scoreboard exactly as on the host. Rollback cost per
+  frame, median / p95: clients ~5 / 11 ms; host ~9 / 17 ms.
+- **Known risk: host CPU.** Each extra client costs the host about 1 ms per
+  re-simulated tick it sends, mostly netfox handling ~300 state properties
+  one by one. With 5 human clients at high ping a laptop host would drop
+  frames. Next step if playtests show it: pack each body's state into one
+  property (cuts netfox's per-property work ~40×, at the cost of
+  bandwidth), or move to Steam relay first (Phase 6) and measure there.
 
 ## 14. Bots
 
@@ -616,6 +682,7 @@ rather than retrofitted.
 |---|---|
 | **Skate feel isn't fun.** This is the make-or-break | All of Phase 1 is feel; live tuning panel; you playtest early and often |
 | **Flying off the ground makes ramps pointless** | Flat-launch penalty (tunable), ramps give height without spending boost; track ramp vs flat launches in playtests |
+| **Host can't keep up with rollback for many clients** | Measured per-client cost; netfox patch to send fewer states; packing state into fewer properties is the next lever (§13) |
 | **Ball netcode feels laggy or unfair** | Custom rewindable ball, rollback from day one, sync spike in Phase 1, latency simulation, specific aerial lag tests |
 | **Trick farming beats soccer, or tricks don't matter** | Logarithmic overcharge, flattening combo conversion, repeat penalty, trick zones near the action, Ball Touch bonus; measure boost earned per minute and time near the ball |
 | **Air control and trick directions share the stick** | Standard arcade-skate convention; playtest; options like damping rotation while a flip/grab plays |

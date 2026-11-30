@@ -135,6 +135,14 @@ var SETTINGS: Array[Dictionary] = [
 		"type": TYPE_BOOL
 	},
 	{
+		# Goal Kickflip patch, see network-rollback.gd
+		"name": "netfox/rollback/sync_tail_ticks",
+		"value": 0,
+		"type": TYPE_INT,
+		"hint": PROPERTY_HINT_RANGE,
+		"hint_string": "0,8,or_greater"
+	},
+	{
 		"name": "netfox/rollback/enable_diff_states",
 		"value": true,
 		"type": TYPE_BOOL

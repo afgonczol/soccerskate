@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/net/online_match.gd" id="1_online"]
+[ext_resource type="PackedScene" path="res://src/arena/levels/urban_lot.tscn" id="2_level"]
+[ext_resource type="PackedScene" path="res://src/ball/ball.tscn" id="3_ball"]
+[ext_resource type="Script" path="res://src/match/soccer_match.gd" id="4_match"]
+[ext_resource type="Script" path="res://addons/netfox/rollback/rollback-synchronizer.gd" id="5_rbs"]
+[ext_resource type="Script" path="res://src/match/match_events.gd" id="6_events"]
+[ext_resource type="Script" path="res://src/presentation/goal_fx.gd" id="7_goalfx"]
+
+[node name="OnlineMatch" type="Node3D"]
+script = ExtResource("1_online")
+
+[node name="UrbanLot" parent="." instance=ExtResource("2_level")]
+
+[node name="Skaters" type="Node3D" parent="."]
+
+[node name="Ball" parent="." instance=ExtResource("3_ball")]
+
+[node name="Match" type="Node" parent="."]
+script = ExtResource("4_match")
+
+[node name="RollbackSynchronizer" type="Node" parent="Match" node_paths=PackedStringArray("root")]
+script = ExtResource("5_rbs")
+root = NodePath("..")
+
+[node name="Events" type="Node" parent="." node_paths=PackedStringArray("soccer")]
+script = ExtResource("6_events")
+soccer = NodePath("../Match")
+
+[node name="GoalFx" type="Node3D" parent="." node_paths=PackedStringArray("soccer", "ball", "events")]
+script = ExtResource("7_goalfx")
+soccer = NodePath("../Match")
+ball = NodePath("../Ball")
+events = NodePath("../Events")

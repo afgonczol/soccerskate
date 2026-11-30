@@ -5,6 +5,11 @@ extends CanvasLayer
 ## match only.
 
 @export var soccer: SoccerMatch
+## Online: score and goals come from here, confirmed by the host (see
+## MatchEvents). Unset offline.
+@export var events: MatchEvents
+## Shown under the final result.
+@export var rematch_hint: String = "R: rematch"
 
 var _canvas: Control
 var _prev_goals := 0
@@ -21,15 +26,16 @@ func _ready() -> void:
 	_canvas.draw.connect(_draw_hud)
 	add_child(_canvas)
 	if soccer:
-		_prev_goals = soccer.goals
+		_prev_goals = _goals()
 
 
 func _process(delta: float) -> void:
 	if soccer == null:
 		return
-	if soccer.goals != _prev_goals:
-		_prev_goals = soccer.goals
-		_goal_age = 0.0
+	if _goals() != _prev_goals:
+		if _goals() > _prev_goals:
+			_goal_age = 0.0
+		_prev_goals = _goals()
 	if soccer.phase == SoccerMatch.Phase.PLAYING and _prev_phase == SoccerMatch.Phase.KICKOFF:
 		_go_age = 0.0
 	_prev_phase = soccer.phase
@@ -38,8 +44,15 @@ func _process(delta: float) -> void:
 	_canvas.queue_redraw()
 
 
+func _goals() -> int:
+	return events.goals if events else soccer.goals
+
+
 func _draw_hud() -> void:
 	var m := soccer
+	var score := events.score if events else m.score
+	var goal_team := events.last_goal_team if events else m.last_goal_team
+	var goal_style := events.last_goal_style if events else m.last_goal_style
 	var vp := _canvas.get_viewport_rect().size
 	var font := ThemeDB.fallback_font
 	var cx := vp.x * 0.5
@@ -61,7 +74,7 @@ func _draw_hud() -> void:
 		var r := Rect2(x, top, score_w, h)
 		_canvas.draw_rect(r, Color(col.darkened(0.35), 0.9))
 		_canvas.draw_rect(Rect2(x, top + h - 5 * scale, score_w, 5 * scale), col.lightened(0.2))
-		var goals := m.score.x if team == 0 else m.score.y
+		var goals := score.x if team == 0 else score.y
 		_text(font, str(goals), Vector2(x + score_w * 0.5, top + h * 0.74), int(38 * scale), Color.WHITE)
 
 	var mid := Vector2(cx, vp.y * 0.42)
@@ -72,20 +85,20 @@ func _draw_hud() -> void:
 				var frac := m.phase_left - floorf(m.phase_left)
 				_text(font, str(n), mid, int((110 + 40 * frac) * scale), Color(1, 1, 1, 0.5 + 0.5 * frac))
 		SoccerMatch.Phase.ENDED:
-			var winner := 0 if m.score.x > m.score.y else 1
+			var winner := 0 if score.x > score.y else 1
 			_text(font, "FULL TIME", mid - Vector2(0, 50 * scale), int(36 * scale), Color.WHITE)
-			_text(font, "%s WINS  %d – %d" % ["TEAM A" if winner == 0 else "TEAM B", m.score.x, m.score.y], mid + Vector2(0, 20 * scale),
+			_text(font, "%s WINS  %d – %d" % ["TEAM A" if winner == 0 else "TEAM B", score.x, score.y], mid + Vector2(0, 20 * scale),
 					int(64 * scale), Palette.team_color(winner).lightened(0.25))
-			_text(font, "R: rematch", mid + Vector2(0, 70 * scale), int(20 * scale), Color(1, 1, 1, 0.8))
+			_text(font, rematch_hint, mid + Vector2(0, 70 * scale), int(20 * scale), Color(1, 1, 1, 0.8))
 	if _go_age < 0.8 and m.phase == SoccerMatch.Phase.PLAYING:
 		var a := 1.0 - _go_age / 0.8
 		_text(font, "GO!", mid, int((120 + 60 * _go_age) * scale), Color(1, 1, 1, a))
-	if _goal_age < m.celebration_time and m.last_goal_team >= 0:
+	if _goal_age < m.celebration_time and goal_team >= 0:
 		var a := clampf((m.celebration_time - _goal_age) / 0.5, 0.0, 1.0)
 		var pop := 1.0 + 0.35 * maxf(1.0 - _goal_age * 5.0, 0.0)
-		var col := Palette.team_color(m.last_goal_team).lightened(0.3)
-		_text(font, "STYLE GOAL!" if m.last_goal_style else "GOAL!", mid, int(96 * pop * scale), Color(col, a))
-		_text(font, "TEAM A" if m.last_goal_team == 0 else "TEAM B", mid + Vector2(0, 46 * scale), int(26 * scale),
+		var col := Palette.team_color(goal_team).lightened(0.3)
+		_text(font, "STYLE GOAL!" if goal_style else "GOAL!", mid, int(96 * pop * scale), Color(col, a))
+		_text(font, "TEAM A" if goal_team == 0 else "TEAM B", mid + Vector2(0, 46 * scale), int(26 * scale),
 				Color(1, 1, 1, a * 0.9))
 
 

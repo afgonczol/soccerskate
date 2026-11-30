@@ -77,6 +77,7 @@ var _restart_requested := false
 func _ready() -> void:
 	if _rollback:
 		_rollback.state_properties = STATE_PROPERTIES.duplicate()
+		_rollback.set_schema(NetSchema.for_state(self, STATE_PROPERTIES))
 
 
 func _rollback_tick(delta: float, tick: int, is_fresh: bool) -> void:

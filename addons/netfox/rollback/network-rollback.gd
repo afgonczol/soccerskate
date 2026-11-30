@@ -107,6 +107,21 @@ var input_redundancy: int:
 	set(v):
 		push_error("Trying to set read-only variable input_redundancy")
 
+## Goal Kickflip patch (see docs/DESIGN.md §13): of the re-simulated ticks,
+## only send state for the newest [code]sync_tail_ticks[/code], plus, for
+## each input, the newest tick it made final (input for tick n makes the
+## state at n + 1 authoritative for the nodes it drives). 0 sends every tick
+## (upstream behaviour). Peers roll back from the newest authoritative state
+## they hold for each node, so the other ticks cost the host serialization
+## time for nothing; with several clients that cost dominates its frame.
+## [br][br]
+## [i]read-only[/i], you can change this in the project settings
+var sync_tail_ticks: int:
+	get:
+		return _sync_tail_ticks
+	set(v):
+		push_error("Trying to set read-only variable sync_tail_ticks")
+
 ## The current [i]rollback[/i] tick.
 ## [br][br]
 ## Note that this is different from [member _NetworkTime.tick], and only makes
@@ -155,6 +170,7 @@ var _history_limit: int = ProjectSettings.get_setting(&"netfox/rollback/history_
 var _display_offset: int = ProjectSettings.get_setting(&"netfox/rollback/display_offset", 0)
 var _input_delay: int = ProjectSettings.get_setting(&"netfox/rollback/input_delay", 0)
 var _input_redundancy: int = ProjectSettings.get_setting(&"netfox/rollback/input_redundancy", 3)
+var _sync_tail_ticks: int = ProjectSettings.get_setting(&"netfox/rollback/sync_tail_ticks", 0)
 
 # Timing
 var _tick: int = 0
@@ -416,6 +432,14 @@ func _rollback() -> void:
 	_earliest_input = -1
 	_earliest_state = -1
 
+	# Goal Kickflip patch: which re-simulated ticks to send (see sync_tail_ticks)
+	var key_ticks := {}
+	if _sync_tail_ticks > 0:
+		for input_subject in NetworkHistoryServer._rb_input_properties.get_subjects():
+			var latest_input := NetworkHistoryServer.get_latest_input_for([input_subject], to)
+			if latest_input >= 0:
+				key_ticks[latest_input + 1] = true
+
 	# for tick in from .. to:
 	_rollback_from = from
 	_rollback_to = to
@@ -448,7 +472,8 @@ func _rollback() -> void:
 		_rollback_stage = _STAGE_RECORD
 		on_record_tick.emit(tick + 1)
 		NetworkHistoryServer._record_rollback_state(tick + 1)
-		NetworkSynchronizationServer._synchronize_state(tick + 1)
+		if _sync_tail_ticks <= 0 or tick + 1 > to - _sync_tail_ticks or key_ticks.has(tick + 1):
+			NetworkSynchronizationServer._synchronize_state(tick + 1)
 		NetworkHistoryServer.flush_ignores()
 
 	# Restore display state

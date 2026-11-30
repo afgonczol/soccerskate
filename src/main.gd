@@ -1,13 +1,12 @@
 extends Node3D
 ## A local 1v1 match in the Urban Lot (Phase 3): you (team A) against the
-## test bot, or two players in split-screen (F4). Runs on netfox's 60 Hz tick
-## loop with the default offline multiplayer peer.
+## test bot, or two players in split-screen (F4). Esc goes back to the menu.
+## Runs on netfox's 60 Hz tick loop with the default offline multiplayer
+## peer.
 ##
 ## Split-screen devices: with two or more joypads, each player gets one;
 ## otherwise player 1 uses the keyboard and mouse and player 2 the first
 ## joypad.
-
-const ChaseCam := preload("res://src/presentation/chase_camera.gd")
 
 @onready var p1: Skater = $P1
 @onready var p2: Skater = $P2
@@ -35,6 +34,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F4:
 		_set_split(not split)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"ui_cancel"):
+		NetworkTime.stop()
+		get_tree().change_scene_to_file(Net.MENU_SCENE)
 		get_viewport().set_input_as_handled()
 
 
@@ -86,21 +89,4 @@ func _set_split(on: bool) -> void:
 ## A chase camera and the player's HUD under [param parent] (the root view
 ## or a split-screen SubViewport).
 func _add_view(parent: Node, s: Skater, wide: bool) -> void:
-	var cam: ChaseCamera = ChaseCam.new()
-	cam.target = s
-	cam.ball = ball
-	if wide:
-		cam.keep_aspect = Camera3D.KEEP_WIDTH
-	parent.add_child(cam)
-	cam.make_current()
-	var boost := BoostMeter.new()
-	boost.skater = s
-	parent.add_child(boost)
-	var combo := ComboHud.new()
-	combo.skater = s
-	if wide:
-		combo.bottom_margin = 120.0
-	parent.add_child(combo)
-	var hud := MatchHud.new()
-	hud.soccer = soccer
-	parent.add_child(hud)
+	PlayerView.add(parent, s, ball, soccer, wide)
