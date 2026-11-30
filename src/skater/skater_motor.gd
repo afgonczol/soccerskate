@@ -75,6 +75,13 @@ static func _ground(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> 
 	var n := s.up()
 	var speed := s.forward_speed()
 	var abs_speed := absf(speed)
+	# Riding fakie once it's clearly rolling tail-first. Near a standstill the
+	# last direction holds. Pushing and boosting drive the leading end.
+	if speed > 1.0:
+		s.fakie = false
+	elif speed < -1.0:
+		s.fakie = true
+	var lead := s.lead_sign()
 
 	# Carve, sharper when powersliding. Rotating the board rotates the
 	# direction of travel with it, forward or fakie.
@@ -101,11 +108,10 @@ static func _ground(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> 
 	var brake := 0.0 if manual else inp.brake
 	var boosting := s.is_boosting()
 	if boosting:
-		speed = minf(speed + t.boost_accel * dt, maxf(speed, t.max_ground_speed))
+		speed = lead * minf(lead * speed + t.boost_accel * dt, maxf(lead * speed, t.max_ground_speed))
 		s.boost = maxf(s.boost - t.boost_drain * dt, 0.0)
 	elif push > 0.0 and n.y >= PUSH_MAX_Y and absf(speed) < t.cruise_speed:
-		var dir := -1.0 if speed < -0.5 else 1.0
-		speed = clampf(speed + dir * t.push_accel * push * dt, -t.cruise_speed, t.cruise_speed)
+		speed = clampf(speed + lead * t.push_accel * push * dt, -t.cruise_speed, t.cruise_speed)
 	elif absf(speed) > t.cruise_speed and n.y >= FLAT_Y:
 		speed = move_toward(speed, signf(speed) * t.cruise_speed, t.overspeed_decel * dt)
 	else:
@@ -170,6 +176,7 @@ static func _leave_ground(s: Skater, t: SkaterTuning, jumped: bool) -> void:
 	s.jumps_used = 1
 	s.jump_hold_left = t.jump_hold_time if jumped else 0.0
 	TrickSystem.on_leave_ground(s, t)
+	s.pitch_lead = s.lead_sign()
 
 
 # --- Air ------------------------------------------------------------------
@@ -207,7 +214,7 @@ static func _air(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float) -> voi
 
 	s.velocity.y -= t.gravity * dt
 	if s.is_boosting():
-		s.velocity += s.nose() * t.boost_accel * dt
+		s.velocity += s.lead() * t.boost_accel * dt
 		s.boost = maxf(s.boost - t.boost_drain * dt, 0.0)
 	s.velocity = s.velocity.limit_length(t.max_speed)
 
@@ -225,14 +232,16 @@ static func _board_whack(s: Skater, inp: PlayerInput, t: SkaterTuning) -> void:
 	s.velocity.y = maxf(s.velocity.y, 0.0)
 	s.velocity += dir * t.whack_dodge_speed
 	# Swing round to face the new direction of travel (forward or fakie,
-	# whichever is closer), so a sideways whack still lands clean.
+	# whichever is closer), so a sideways whack still lands clean. Whichever
+	# end then points along travel leads.
 	var travel := Vector3(s.velocity.x, 0.0, s.velocity.z)
 	if travel.length() > 1.0:
-		var nose := heading(s)
-		if travel.dot(nose) < 0.0:
+		var lead := heading(s)
+		if travel.dot(lead) < 0.0:
 			travel = -travel
-		var turn := atan2(nose.cross(travel).y, nose.dot(travel))
+		var turn := atan2(lead.cross(travel).y, lead.dot(travel))
 		s.global_basis = (Basis(Vector3.UP, turn) * s.global_basis).orthonormalized()
+		s.set_lead(s.velocity.dot(s.nose()) >= 0.0)
 	s.jumps_used = 2
 	s.jump_hold_left = 0.0
 	s.ang_vel = Vector3.ZERO
@@ -252,14 +261,19 @@ static func _air_rotate(s: Skater, inp: PlayerInput, t: SkaterTuning, dt: float)
 	# down also pick flip and grab variants, so pitch is damped while one
 	# plays (spinning a grab is fine).
 	var pitch_scale := t.trick_pitch_control if s.flip_trick >= 0 or s.grab_trick >= 0 else 1.0
-	var target := Vector3(-stick.y * t.air_pitch_rate * pitch_scale, 0.0, 0.0)
+	# Pitch is relative to the leading end, so pulling back always lifts the
+	# end you boost toward, fakie or not.
+	if absf(stick.y) < STICK_NEUTRAL and absf(s.ang_vel.x) < 0.5:
+		s.pitch_lead = s.lead_sign()
+	var target := Vector3(-stick.y * t.air_pitch_rate * pitch_scale * s.pitch_lead, 0.0, 0.0)
 	if rolling:
 		target.z = -stick.x * t.air_roll_rate
 	else:
 		target.y = -stick.x * t.air_yaw_rate
 	s.ang_vel = s.ang_vel.move_toward(target, t.air_rot_accel * dt)
-	# Counted for spins and body flips. Auto-align below isn't.
-	s.seg_rot += s.ang_vel * dt
+	# Counted for spins and body flips (pitch toward the leading end, so a
+	# fakie backflip is still a backflip). Auto-align below isn't.
+	s.seg_rot += Vector3(s.ang_vel.x * s.pitch_lead, s.ang_vel.y, s.ang_vel.z) * dt
 	if s.ang_vel.length_squared() > 1e-8:
 		var rot := Basis(s.ang_vel.normalized(), s.ang_vel.length() * dt)
 		s.global_basis = (s.global_basis * rot).orthonormalized()
@@ -295,6 +309,7 @@ static func _land(s: Skater, t: SkaterTuning, contact_normal: Vector3) -> void:
 	var n := c.normal if c.hit else contact_normal
 	var v_t := _tangent(s.velocity, n)
 	var nose_t := _tangent(s.nose(), n)
+	var lead_before := s.lead_sign()
 
 	var tilt_ok := s.up().dot(n) >= cos(deg_to_rad(t.land_tilt_tolerance))
 	var heading_ok := true
@@ -318,6 +333,9 @@ static func _land(s: Skater, t: SkaterTuning, contact_normal: Vector3) -> void:
 	var along := v_t.dot(new_nose)
 	s.velocity = new_nose * signf(along) * v_t.length()
 	s.grounded = true
+	# Land a 180 and you're riding fakie; landing almost still keeps the end
+	# that led in the air.
+	s.set_lead(along >= 0.0 if absf(along) > 1.0 else lead_before > 0.0)
 	s.surface_kind = c.kind if c.hit else Surface.Kind.FLAT
 	s.air_time = 0.0
 	s.jumps_used = 0
@@ -462,12 +480,15 @@ static func leave_rail(s: Skater, t: SkaterTuning, jumped: bool, bailed: bool) -
 	elif bailed:
 		s.velocity += side * 3.0
 	TrickSystem.on_rail_exit(s, t, bailed)
+	s.set_lead(s.velocity.dot(s.nose()) >= 0.0)
+	s.pitch_lead = s.lead_sign()
 
 
-## Horizontal facing: the nose, or travel if the nose points up or down,
-## or where the deck faces as a last resort.
+## Horizontal facing: the leading end (the nose, or the tail when riding
+## fakie), or travel if the board points up or down, or where the deck faces
+## as a last resort.
 static func heading(s: Skater) -> Vector3:
-	var f := s.nose()
+	var f := s.lead()
 	f.y = 0.0
 	if f.length() < 0.3:
 		f = s.velocity

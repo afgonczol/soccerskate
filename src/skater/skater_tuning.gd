@@ -22,9 +22,11 @@ extends Resource
 ## Deceleration from braking in a straight line (m/s²).
 @export_range(0.0, 120.0, 0.5) var brake_decel: float = 36.0
 ## Turn rate at standstill (rad/s).
-@export_range(0.0, 10.0, 0.05) var turn_rate_slow: float = 3.2
+@export_range(0.0, 10.0, 0.05) var turn_rate_slow: float = 4.0
 ## Turn rate at max ground speed (rad/s). Lower means a wider turning circle.
-@export_range(0.0, 10.0, 0.05) var turn_rate_fast: float = 1.3
+## Between the two it's linear in speed: at cruise ~2.9 rad/s (a 10 m
+## circle), at Rocket League's top speed × 2 (46 m/s) a 21 m one, like RL's.
+@export_range(0.0, 10.0, 0.05) var turn_rate_fast: float = 1.8
 ## Powerslide (brake + steer) multiplies the turn rate by this.
 @export_range(1.0, 5.0, 0.05) var powerslide_turn_mult: float = 2.2
 ## Speed lost per second while powersliding (m/s²).

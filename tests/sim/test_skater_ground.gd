@@ -106,6 +106,10 @@ func _turn_after(steer: Vector2, brake: float) -> float:
 	world.settle(s)
 	s.velocity = s.nose() * 10.0
 	s.input.set_values(steer, 0.0, brake, 0)
-	var before := s.nose()
-	world.step(30)
-	return absf(before.signed_angle_to(s.nose(), Vector3.UP))
+	# Summed tick by tick: a powerslide turns past 180° in half a second.
+	var turned := 0.0
+	for i in 30:
+		var before := s.nose()
+		world.step()
+		turned += absf(before.signed_angle_to(s.nose(), Vector3.UP))
+	return turned
