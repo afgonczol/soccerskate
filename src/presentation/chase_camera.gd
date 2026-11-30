@@ -95,14 +95,15 @@ func _process(delta: float) -> void:
 
 
 ## Direction the camera wants to look along: horizontal travel when moving,
-## else the board's nose if it's roughly level. ZERO means "keep the current
-## heading", e.g. while riding straight up a wall.
+## else the board's leading end (nose, or tail when fakie) if it's roughly
+## level. ZERO means "keep the current heading", e.g. while riding straight
+## up a wall.
 func _desired_direction() -> Vector3:
 	var v := target.velocity
 	v.y = 0.0
 	if v.length() > 6.0:
 		return v.normalized()
-	var n := target.nose()
+	var n := target.lead()
 	n.y = 0.0
 	if n.length() > 0.5:
 		return n.normalized()

@@ -62,6 +62,8 @@ const STATE_PROPERTIES: Array[String] = [
 	":whack_left",
 	":whack_dir",
 	":whack_hit",
+	":fakie",
+	":pitch_lead",
 ]
 const INPUT_PROPERTIES: Array[String] = [
 	"Input:steer",
@@ -170,6 +172,13 @@ var touching_ball: bool = false
 var whack_left: float = 0.0
 var whack_dir: Vector3 = Vector3.ZERO
 var whack_hit: bool = false
+## Riding fakie: the tail leads instead of the nose. Set on the ground from
+## the direction of travel; in the air see [method lead_sign].
+var fakie: bool = false
+## Which end air pitch is relative to (+1 nose, -1 tail). Follows the
+## leading end, but latched while the stick pitches so spinning past 90°
+## mid-flip doesn't reverse the flip.
+var pitch_lead: float = 1.0
 
 # Debug reset requested from outside the tick loop; applied on the next tick
 # so the rollback history sees it. Not part of the synced state.
@@ -245,6 +254,27 @@ func forward_speed() -> float:
 	return velocity.dot(nose())
 
 
+## +1 when the nose leads, -1 when the tail does (fakie). In the air every
+## half spin since takeoff swaps the ends, so after a 180 the tail leads.
+func lead_sign() -> float:
+	return -1.0 if fakie != _air_spin_flipped() else 1.0
+
+
+## The leading end of the board: "forward" for boost, pushing, kicks and
+## whacks, whichever way the board is facing.
+func lead() -> Vector3:
+	return nose() * lead_sign()
+
+
+## Makes the nose ([code]true[/code]) or the tail the leading end.
+func set_lead(nose_leads: bool) -> void:
+	fakie = (not nose_leads) != _air_spin_flipped()
+
+
+func _air_spin_flipped() -> bool:
+	return not grounded and not is_grinding() and posmod(roundi(seg_rot.y / PI), 2) == 1
+
+
 func is_boosting() -> bool:
 	return input.is_held(PlayerInput.BOOST) and boost > 0.0
 
@@ -318,5 +348,7 @@ func reset_to(xform: Transform3D) -> void:
 	whack_left = 0.0
 	whack_dir = Vector3.ZERO
 	whack_hit = false
+	fakie = false
+	pitch_lead = 1.0
 	if is_node_ready():
 		_interpolator.teleport()

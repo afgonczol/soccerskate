@@ -64,11 +64,21 @@ That trade-off is the game's strategic layer.
 - **Push** (hold accelerate) up to cruise speed (~28 m/s: a Rocket League car without boost, at our 2× scale). Coasting slowly bleeds speed.
 - **Carve** by steering. The board heading turns and velocity follows it,
   since wheels kill most sideways sliding. Turn radius grows with speed.
+  *Built as:* the turn rate falls linearly from 4 rad/s at a standstill to
+  1.8 at max ground speed: a ~10 m circle at cruise, and at Rocket League's
+  top speed × 2 a ~21 m one like RL's (tightened after playtest 2).
 - **Powerslide** (brake + steer): a sharp turn that sheds speed. Essential
   for soccer, because you need to turn around fast to chase the ball.
 - **Boost**: thrusters on the board's tail push it forward, up to max speed
   (~56 m/s) on the ground. Boost burns ~33 per second, so 100 boost lasts
   ~3 s.
+- **Forward is the leading end** (after playtest 2: boosting after a 180
+  pushed you backward). Roll tail-first faster than 1 m/s and you're riding
+  fakie: the tail leads until you roll nose-first again. Near a standstill
+  the last stance holds. Boost, pushing, kicks, the whack's stick
+  directions and the slow-speed camera all use the leading end. In the air
+  every half spin swaps the ends, so after a 180 the tail leads, and
+  landing it leaves you fakie.
 
 **Ramps & walls**
 - The board snaps to and follows any rideable surface: ramps, bowl walls,
@@ -111,11 +121,14 @@ That trade-off is the game's strategic layer.
   air is a Ball Touch. Landing mid-swing is fine. A neutral second jump is
   still a plain double jump.
 - **Air boost at full strength**: the thrusters push you where the board's
-  nose points. Jump plus boost from flat ground lets you fly straight at the
+  leading end points. Jump plus boost from flat ground lets you fly straight at the
   ball.
 - **Air control**: the stick pitches and yaws you. Holding the air-roll
   button turns left/right into roll. This is how you aim aerials, and the
-  same rotation scores as spins and body flips (§5).
+  same rotation scores as spins and body flips (§5). Pitch is relative to
+  the leading end, so pulling back lifts the end you boost toward even when
+  fakie. Which end that is gets latched while the stick pitches, so spinning
+  past 90° mid-flip doesn't reverse the flip.
 - **Landing is forgiving (arcade)**: an auto-align assist rotates the board
   toward the landing surface. A landing is clean if the board is within ~40°
   of the surface, the heading is within ~45° of travel (forward or fakie),

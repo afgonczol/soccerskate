@@ -51,7 +51,7 @@ static func decide(s: Skater, ball: Ball, goal_z: float) -> Array:
 	if dist < 6.0:
 		to = bp - pos
 		to.y = 0.0
-	var nose := s.nose()
+	var nose := s.lead()
 	nose.y = 0.0
 	var angle := 0.0
 	if nose.length() > 0.1 and to.length() > 0.1:
