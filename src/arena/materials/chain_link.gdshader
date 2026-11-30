@@ -3,7 +3,9 @@ render_mode cull_disabled, depth_draw_never;
 // Fence above the bowl (UVs in meters, v = height above the coping): a
 // chain-link diamond mesh up to [mesh_height], then faint stadium netting
 // to the ceiling. Far away, where wires get thinner than a pixel, both fade
-// to their average coverage instead of shimmering.
+// to their average coverage instead of shimmering. Right in front of a
+// camera backed up against it (ball cam from the coping) it fades out, like
+// Rocket League's see-through goalposts.
 
 uniform vec4 wire_color : source_color = vec4(0.62, 0.64, 0.66, 1.0);
 uniform vec4 net_color : source_color = vec4(0.12, 0.13, 0.15, 1.0);
@@ -14,6 +16,8 @@ uniform float wire = 0.006;
 uniform float net_cell = 0.6;
 uniform float net_cord = 0.012;
 uniform float net_opacity = 0.45;
+// Distance from the camera (m) over which the fence fades back in.
+uniform vec2 camera_fade = vec2(2.0, 6.0);
 
 float diamonds(vec2 uv, float size, float thickness) {
 	vec2 q = vec2(uv.x + uv.y, uv.x - uv.y) * (0.70710678 / size);
@@ -37,4 +41,5 @@ void fragment() {
 		ROUGHNESS = 0.8;
 		ALPHA = diamonds(UV, net_cell, net_cord) * net_opacity;
 	}
+	ALPHA *= smoothstep(camera_fade.x, camera_fade.y, length(VERTEX));
 }

@@ -115,6 +115,15 @@ func deck_half_extents() -> Vector2:
 	return Vector2(field_width * 0.5 + deck_width, field_length * 0.5 + deck_width)
 
 
+## Signed horizontal distance from [param p] to the wall line (the bowl's
+## lip, with the fence above it): negative inside the arena, positive
+## outside. Goal boxes count as outside.
+func outside_wall(p: Vector3) -> float:
+	var rc := minf(corner_radius, minf(field_width, field_length) * 0.5)
+	var q := Vector2(absf(p.x) - (field_width * 0.5 - rc), absf(p.z) - (field_length * 0.5 - rc))
+	return Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - rc
+
+
 ## Which goal a ball of [param radius] at [param p] has fully crossed into:
 ## +1 for the +Z goal (team B's, so team A scores), -1 for the -Z goal, 0
 ## for neither.
@@ -323,6 +332,11 @@ func _build_fence(path: Array[PackedVector3Array]) -> void:
 	metal.albedo_color = Color(0.52, 0.54, 0.57)
 	metal.metallic = 0.8
 	metal.roughness = 0.4
+	# Fades right in front of a camera backed up against the fence, with the
+	# chain-link (ball cam from the coping).
+	metal.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	metal.distance_fade_min_distance = 2.0
+	metal.distance_fade_max_distance = 6.0
 	var holder := _visual_holder("FenceFrame")
 	var rail_r := 0.04
 	for y: float in [wall_height + FENCE_MESH_HEIGHT, ceiling_height - rail_r]:
