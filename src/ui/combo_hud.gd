@@ -88,7 +88,7 @@ func _draw_hud() -> void:
 		_text_centered(font, score, Vector2(cx, y), size, team_color.lightened(0.3 + 0.4 * _score_pop))
 
 	# Launch chip while airborne or in a combo.
-	if not s.grounded or count > 0:
+	if (not s.grounded and not s.frozen) or count > 0:
 		var ramp := s.launch_kind == Surface.Kind.RAMP or s.is_grinding()
 		var label := "RAMP" if ramp else "FLAT  %d%%" % roundi(s.tuning.flat_trick_value * 100.0)
 		var col := team_color if ramp else FLAT_COLOR

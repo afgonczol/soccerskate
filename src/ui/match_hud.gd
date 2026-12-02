@@ -1,7 +1,8 @@
 class_name MatchHud
 extends CanvasLayer
 ## Scoreboard and match calls (docs/DESIGN.md §9): score and clock at the
-## top, the kickoff countdown, GOAL banners and the final result. Reads the
+## top, the kickoff countdown, GOAL banners with who scored and assisted,
+## and the final result. In Freeskate the clock reads FREESKATE. Reads the
 ## match only.
 
 @export var soccer: SoccerMatch
@@ -9,7 +10,7 @@ extends CanvasLayer
 ## MatchEvents). Unset offline.
 @export var events: MatchEvents
 ## Shown under the final result.
-@export var rematch_hint: String = "R: rematch"
+@export var rematch_hint: String = "R: rematch    Esc: menu"
 
 var _canvas: Control
 var _prev_goals := 0
@@ -53,6 +54,8 @@ func _draw_hud() -> void:
 	var score := events.score if events else m.score
 	var goal_team := events.last_goal_team if events else m.last_goal_team
 	var goal_style := events.last_goal_style if events else m.last_goal_style
+	var scorer := events.last_goal_scorer if events else m.last_goal_scorer
+	var assist := events.last_goal_assist if events else m.last_goal_assist
 	var vp := _canvas.get_viewport_rect().size
 	var font := ThemeDB.fallback_font
 	var cx := vp.x * 0.5
@@ -65,7 +68,12 @@ func _draw_hud() -> void:
 	var score_w := 74.0 * scale
 	var clock_rect := Rect2(cx - clock_w * 0.5, top, clock_w, h)
 	_canvas.draw_rect(clock_rect, Color(0.03, 0.04, 0.06, 0.75))
-	_text(font, m.clock_text(), Vector2(cx, top + h * 0.72), int(34 * scale), Color.WHITE)
+	if m.free_play:
+		_text(font, "FREESKATE", Vector2(cx, top + h * 0.66), int(21 * scale), Color.WHITE)
+		_text(font, "%s: trick list" % InputGlyphs.first(&"scoreboard", Settings.using_pad), Vector2(cx, top + h + 20 * scale),
+				int(15 * scale), Color(1, 1, 1, 0.7))
+	else:
+		_text(font, m.clock_text(), Vector2(cx, top + h * 0.72), int(34 * scale), Color.WHITE)
 	if m.overtime:
 		_text(font, "OVERTIME", Vector2(cx, top + h + 20 * scale), int(16 * scale), Color(1, 0.85, 0.4))
 	for team in 2:
@@ -98,8 +106,23 @@ func _draw_hud() -> void:
 		var pop := 1.0 + 0.35 * maxf(1.0 - _goal_age * 5.0, 0.0)
 		var col := Palette.team_color(goal_team).lightened(0.3)
 		_text(font, "STYLE GOAL!" if goal_style else "GOAL!", mid, int(96 * pop * scale), Color(col, a))
-		_text(font, "TEAM A" if goal_team == 0 else "TEAM B", mid + Vector2(0, 46 * scale), int(26 * scale),
-				Color(1, 1, 1, a * 0.9))
+		var by := _name_of(scorer, goal_team)
+		var line := ("%s scored" % by) if by != "" else ("TEAM A" if goal_team == 0 else "TEAM B")
+		var helper := _name_of(assist, goal_team)
+		if helper != "":
+			line += "    assist %s" % helper
+		_text(font, line, mid + Vector2(0, 46 * scale), int(26 * scale), Color(1, 1, 1, a * 0.9))
+
+
+## The name of skater [param index] if they're on [param team] (an own
+## goal names nobody), or "".
+func _name_of(index: int, team: int) -> String:
+	if index < 0 or index >= soccer.skaters.size():
+		return ""
+	var s := soccer.skaters[index]
+	if not is_instance_valid(s) or s.team != team:
+		return ""
+	return s.display_name if s.display_name != "" else String(s.name)
 
 
 func _text(font: Font, text: String, pos: Vector2, size: int, color: Color) -> void:

@@ -28,10 +28,11 @@ var goals: int = 0
 var last_goal_team: int = -1
 var last_goal_style: bool = false
 var last_goal_scorer: int = -1
+var last_goal_assist: int = -1
 ## Tick of the newest result known to be final (host and offline).
 var confirmed_tick: int = -1
 
-## tick -> [goals, score, team, style, scorer], the match result after that
+## tick -> [goals, score, team, style, scorer, assist], the match result after that
 ## tick's simulation (overwritten when the tick is re-simulated).
 var _history := {}
 var _latest_tick := -1
@@ -54,7 +55,8 @@ func _process(_delta: float) -> void:
 
 func _on_ticked(tick: int, _is_fresh: bool) -> void:
 	var t := tick + 1
-	_history[t] = [soccer.goals, soccer.score, soccer.last_goal_team, soccer.last_goal_style, soccer.last_goal_scorer]
+	_history[t] = [soccer.goals, soccer.score, soccer.last_goal_team, soccer.last_goal_style, soccer.last_goal_scorer,
+			soccer.last_goal_assist]
 	_latest_tick = maxi(_latest_tick, t)
 	_history.erase(t - _HISTORY_TICKS)
 
@@ -90,18 +92,19 @@ func _confirm() -> void:
 	if rec == null or rec[0] == goals:
 		return
 	if multiplayer.has_multiplayer_peer() and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
-		_apply.rpc(rec[0], rec[1], rec[2], rec[3], rec[4])
+		_apply.rpc(rec[0], rec[1], rec[2], rec[3], rec[4], rec[5])
 	else:
-		_apply(rec[0], rec[1], rec[2], rec[3], rec[4])
+		_apply(rec[0], rec[1], rec[2], rec[3], rec[4], rec[5])
 
 
 @rpc("authority", "reliable", "call_local")
-func _apply(p_goals: int, p_score: Vector2i, team: int, style: bool, scorer: int) -> void:
+func _apply(p_goals: int, p_score: Vector2i, team: int, style: bool, scorer: int, assist: int) -> void:
 	var new_goal := p_goals > goals
 	goals = p_goals
 	score = p_score
 	last_goal_team = team
 	last_goal_style = style
 	last_goal_scorer = scorer
+	last_goal_assist = assist
 	if new_goal:
 		goal_confirmed.emit()

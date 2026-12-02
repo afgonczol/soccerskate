@@ -94,7 +94,7 @@ func test_a_goal_corrected_away_is_never_shown() -> void:
 	# A late input arrives and the re-simulation says the ball was saved:
 	# the history for those ticks is overwritten with no goal.
 	for t in range(goal_tick - 3, goal_tick + 5):
-		events._history[t] = [0, Vector2i.ZERO, -1, false, -1]
+		events._history[t] = [0, Vector2i.ZERO, -1, false, -1, -1]
 	events._latest_tick = goal_tick + 4
 	remote_input_tick = goal_tick + 4
 	events._confirm()
