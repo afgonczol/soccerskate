@@ -14,6 +14,8 @@ static func add(parent: Node, s: Skater, ball: Ball, soccer: SoccerMatch, wide: 
 	var cam := ChaseCamera.new()
 	cam.target = s
 	cam.ball = ball
+	if soccer:
+		cam.arena = soccer.arena
 	if wide:
 		cam.keep_aspect = Camera3D.KEEP_WIDTH
 	parent.add_child(cam)

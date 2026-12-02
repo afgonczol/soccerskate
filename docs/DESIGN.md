@@ -448,6 +448,20 @@ playtests. A fallback is an "auto-grind" assist option.
   Rocket League's default camera (2.7 m back, 1 m up, tilted down 3–5°)
   at our 2× scale, but raised to 3 m so a ball straight ahead sits above
   the rider's head instead of behind it: 5.6 m back, 3 m up, ~4° down.
+  *Ball cam*, from Rocket League's decompiled camera code
+  (`CameraState_BallCam_TA`): the camera orbits a point above the rider
+  and turns onto the ball at 8.6/s. It keeps the normal tilt until the
+  ball is 22° above or below, then tilts toward it, reaching 80% of the
+  ball's angle by 44°. The orbit point also rises with the ball's angle
+  (up to ~1.6 m). Under a high ball the camera drops to the floor and
+  looks up. Within 4 m of directly overhead the heading holds rather than
+  spinning. *Walls*: like RL, the camera never pulls in for walls. The
+  bowl is one-sided, so from behind it is see-through. The camera only
+  stays 0.2 m above the floor and, above street level, at most 2.5 m out
+  past the fence (over the deck, short of the bleachers). The fence and
+  its posts fade within ~2–6 m of the camera, like RL's see-through
+  goalposts. `tools/cam_capture.gd` screenshots the hard spots (near
+  walls, ball overhead, at the coping, in the goal).
 - **Visual theme: Rocket League meets skatepark.** An **outdoor concrete
   skatepark** under open sky: smooth bowls, worn concrete, metal coping and
   rails, chain-link fences, and **graffiti** on the walls and ramps. On top
