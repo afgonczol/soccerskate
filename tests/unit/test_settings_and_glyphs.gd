@@ -39,3 +39,24 @@ func test_pause_is_not_on_the_grind_button() -> void:
 			assert_ne((e as InputEventJoypadButton).button_index, JOY_BUTTON_B)
 	for action in [&"pause", &"scoreboard", &"reset_skater"]:
 		assert_true(InputMap.has_action(action), "missing %s" % action)
+
+
+func test_rebinding_replaces_that_devices_bindings_and_resets() -> void:
+	# Keep the player's real settings file out of it.
+	var real_path: String = Settings.config_path
+	var real_config: ConfigFile = Settings._config
+	Settings.config_path = "user://test_settings.cfg"
+	Settings._config = ConfigFile.new()
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_R
+	Settings.rebind(&"flip", key)
+	assert_eq(InputGlyphs.names(&"flip", false), PackedStringArray(["R"]))
+	assert_eq(InputGlyphs.first(&"flip", true), "X", "the gamepad binding is untouched")
+	var saved := ConfigFile.new()
+	saved.load("user://test_settings.cfg")
+	assert_true(saved.get_value(Settings.BINDINGS_SECTION, "flip_keys") is InputEventKey)
+	Settings.reset_bindings()
+	assert_eq(InputGlyphs.first(&"flip", false), "Q")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
+	Settings.config_path = real_path
+	Settings._config = real_config

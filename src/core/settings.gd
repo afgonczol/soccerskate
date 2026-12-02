@@ -1,6 +1,6 @@
 extends Node
-## Player settings, an autoload ("Settings"): audio volumes, display, camera
-## and on-screen help, saved to user://settings.cfg. Also sets up the audio
+## Player settings, an autoload ("Settings"): audio volumes, display, camera,
+## on-screen help and rebound controls, saved to user://settings.cfg. Also sets up the audio
 ## buses, builds the sound effects on a worker thread at startup, tracks
 ## whether the player last used a gamepad or the keyboard (for button
 ## prompts), and toggles fullscreen with F11 anywhere.
@@ -31,6 +31,16 @@ const DEFS := {
 	"show_fps": ["Display", "Show FPS", false],
 }
 
+## Actions players can rebind (the Controls screen).
+const REBINDABLE: Array[StringName] = [
+	&"push", &"brake", &"steer_left", &"steer_right", &"stick_up", &"stick_down",
+	&"jump", &"boost", &"air_roll", &"flip", &"grab", &"grind", &"kick",
+	&"ball_cam", &"scoreboard", &"pause", &"reset_skater",
+]
+const BINDINGS_SECTION := "bindings"
+
+## Where settings are saved (tests point it elsewhere).
+var config_path := PATH
 var _values := {}
 var _config := ConfigFile.new()
 var _warm_task := -1
@@ -43,12 +53,13 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for key: String in DEFS:
 		_values[key] = DEFS[key][2]
-	_config.load(PATH)
+	_config.load(config_path)
 	for key: String in DEFS:
 		var section: String = DEFS[key][0].to_lower()
 		if _config.has_section_key(section, key):
 			_values[key] = _coerce(key, _config.get_value(section, key))
 	using_pad = not Input.get_connected_joypads().is_empty()
+	_apply_saved_bindings()
 	_make_buses()
 	_make_fps_counter()
 	apply()
@@ -73,17 +84,20 @@ func set_value(key: String, value: Variant) -> void:
 		return
 	_values[key] = value
 	_config.set_value(DEFS[key][0].to_lower(), key, value)
-	_config.save(PATH)
+	_config.save(config_path)
 	apply()
 	changed.emit()
 
 
-## Puts every setting back to its default.
+## Puts every setting back to its default (bindings stay; see
+## [method reset_bindings]).
 func reset_all() -> void:
 	for key: String in DEFS:
 		_values[key] = DEFS[key][2]
-	_config.clear()
-	_config.save(PATH)
+	for section in _config.get_sections():
+		if section != BINDINGS_SECTION:
+			_config.erase_section(section)
+	_config.save(config_path)
 	apply()
 	changed.emit()
 
@@ -147,6 +161,52 @@ func _coerce(key: String, value: Variant) -> Variant:
 	if d[2] is bool:
 		return bool(value)
 	return clampf(float(value), d[3], d[4])
+
+
+# --- Bindings ----------------------------------------------------------------
+
+## Whether [param e] is a gamepad event (else keyboard or mouse).
+static func is_pad_event(e: InputEvent) -> bool:
+	return e is InputEventJoypadButton or e is InputEventJoypadMotion
+
+
+## Makes [param event] the only keyboard/mouse binding (or, for a gamepad
+## event, the only gamepad binding) of [param action], and saves it.
+func rebind(action: StringName, event: InputEvent) -> void:
+	if not InputMap.has_action(action):
+		return
+	var pad := is_pad_event(event)
+	_set_binding(action, event, pad)
+	_config.set_value(BINDINGS_SECTION, "%s_%s" % [action, "pad" if pad else "keys"], event)
+	_config.save(config_path)
+	changed.emit()
+
+
+## Every binding back to the game's defaults.
+func reset_bindings() -> void:
+	InputMap.load_from_project_settings()
+	if _config.has_section(BINDINGS_SECTION):
+		_config.erase_section(BINDINGS_SECTION)
+	_config.save(config_path)
+	changed.emit()
+
+
+func _set_binding(action: StringName, event: InputEvent, pad: bool) -> void:
+	for e in InputMap.action_get_events(action):
+		if is_pad_event(e) == pad:
+			InputMap.action_erase_event(action, e)
+	InputMap.action_add_event(action, event)
+
+
+func _apply_saved_bindings() -> void:
+	if not _config.has_section(BINDINGS_SECTION):
+		return
+	for key in _config.get_section_keys(BINDINGS_SECTION):
+		var cut := key.rfind("_")
+		var action := StringName(key.left(cut))
+		var e: Variant = _config.get_value(BINDINGS_SECTION, key)
+		if e is InputEvent and InputMap.has_action(action) and REBINDABLE.has(action):
+			_set_binding(action, e, is_pad_event(e))
 
 
 func _make_fps_counter() -> void:

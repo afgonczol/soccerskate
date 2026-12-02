@@ -471,7 +471,10 @@ controller dropped a local match back to the title. Restart is R on the
 keyboard and in the pause menu, no longer on the gamepad's View button,
 so a stray press can't reset a match. The pause menu pauses local games
 (online it holds your input at zero instead) and has Settings and a
-Controls screen that reads the real bindings. Menus work with a gamepad.
+Controls screen that reads the real bindings. **Rebinding**: pick a
+binding there and press a key, mouse button, gamepad button, trigger or
+stick direction; it replaces that action's bindings for that kind of
+device and is saved with the settings. Menus work with a gamepad.
 **Settings** (`user://settings.cfg`): effects, crowd and menu volume;
 camera field of view, distance, height (kept above the look point) and
 swivel speed; ball cam at kickoff; button hints, ball marker, name tags;

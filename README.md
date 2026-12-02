@@ -74,7 +74,9 @@ and packet loss to see how it plays on a worse connection.
 | Network overlay (online: ping, loss, rollbacks, corrections) | — | F2 |
 | Tuning panel / debug readout (hidden at start) | — | F1 / F3 |
 
-The in-game **Controls** screen lists the same bindings, read from the input map.
+The in-game **Controls** screen lists the same bindings, read from the input map. Click a
+binding (or pick it with A) and press a new key or button to change it; **Default controls**
+puts them all back.
 
 Split-screen: with two joypads each player gets one; otherwise player 1 uses the keyboard
 and mouse and player 2 the first joypad. Without split-screen, player 2's skater is a bot.

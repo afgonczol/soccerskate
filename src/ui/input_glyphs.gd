@@ -43,15 +43,20 @@ static func event_name(e: InputEvent, pad: bool) -> String:
 			return _PAD_BUTTONS.get((e as InputEventJoypadButton).button_index, "Button %d" % (e as InputEventJoypadButton).button_index)
 		if e is InputEventJoypadMotion:
 			var m := e as InputEventJoypadMotion
+			var neg := m.axis_value < 0.0
 			match m.axis:
 				JOY_AXIS_TRIGGER_LEFT:
 					return "LT"
 				JOY_AXIS_TRIGGER_RIGHT:
 					return "RT"
-				JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y:
-					return "Left stick"
-				JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y:
-					return "Right stick"
+				JOY_AXIS_LEFT_X:
+					return "Left stick ←" if neg else "Left stick →"
+				JOY_AXIS_LEFT_Y:
+					return "Left stick ↑" if neg else "Left stick ↓"
+				JOY_AXIS_RIGHT_X:
+					return "Right stick ←" if neg else "Right stick →"
+				JOY_AXIS_RIGHT_Y:
+					return "Right stick ↑" if neg else "Right stick ↓"
 		return ""
 	if e is InputEventKey:
 		var k := e as InputEventKey
