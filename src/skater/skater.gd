@@ -77,6 +77,9 @@ const INPUT_PROPERTIES: Array[String] = [
 @export var trick_book: TrickBook
 ## 0 = team A (defends -Z), 1 = team B (defends +Z).
 @export var team: int = 0
+## Shown on name tags and the scoreboard. Presentation only: not synced,
+## never read by the simulation.
+var display_name: String = ""
 
 # --- Simulation state ---------------------------------------------------
 ## Angular velocity in the air, in the board's local frame (rad/s):

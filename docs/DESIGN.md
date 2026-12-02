@@ -1,12 +1,15 @@
 # Goal Kickflip: Design & Technical Plan
 
-> Status: **draft v0.12** (Phases 0–4 built: project, tick loop, greybox
+> Status: **draft v0.13** (Phases 0–4 built: project, tick loop, greybox
 > arena, tuning panel, tests; skate feel, ramps, air control, netcode sync
 > spike; tricks, grinds, manuals, combos and the boost loop; ball, goals,
 > kick, bumps and knockdowns, match rules, split-screen 1v1 and a test bot;
 > online play by IP with a lobby, host-confirmed goals and a network
 > overlay. A first look pass from Phase 7 came early: §8, §11. After
-> playtest 2 the world was rescaled to Rocket League × 2: §6 "Scale").
+> playtest 2 the world was rescaled to Rocket League × 2: §6 "Scale". A
+> usability pass added synthesized sound (§11), menus and settings from
+> Phase 6 (§10), local 1v1–3v3 against bots and Freeskate (§9), player
+> stats (§9), on-screen help (§10) and bot roles (§14)).
 > "Goal Kickflip" is the working title. Every number in this doc is a
 > starting guess, to be tuned in playtests.
 
@@ -416,9 +419,30 @@ and everyone can keep riding for 3 s. When the clock runs out tied, golden
 goal starts: the clock counts up and the next goal wins. Ball Touch is a
 trick worth 250 that also counts as 2 extra tricks in the multiplier.
 Scoring within 3 s of your own Ball Touch is a style goal, worth +25
-boost. The main scene is a local 1v1: you against the test bot, or
-split-screen with F4. Split-screen uses top/bottom views, each with its
-own camera, HUD and input device: two joypads, or keyboard plus a joypad.
+boost. Split-screen uses top/bottom views, each with its own camera, HUD
+and input device: two joypads, or keyboard plus a joypad.
+
+*Built as (usability pass):*
+- **Local games** (`LocalSetup`, the title menu's Play screen): a match
+  from 1v1 to 3v3 with bots in every open slot, 2/3/5/10 minutes, and
+  split-screen versus (player 2 on team B) or co-op (on your team; a 1v1
+  becomes a 2v2). F4 still turns split-screen on mid-game.
+- **Freeskate** (`SoccerMatch.free_play`): no kickoff and no clock; after
+  a goal only the ball comes back to center. Options: a ball or none,
+  and unlimited boost. R puts everyone back at the start. The scoreboard
+  button shows the trick list instead: every trick, how to do it, and a
+  check for each one landed this session.
+- **Stats** (`MatchStats`, rollback state in `SoccerMatch.stats`, so every
+  peer ends up with the host's): goals, assists (a teammate's touch within
+  6 s before the scorer's), shots (a touch that puts the ball on target,
+  following its flight for 3.5 s with gravity), saves (a touch that takes
+  it off target for your own goal, within 2 s and 50 m of going in), and the trick
+  side: combos landed, best combo and boost earned from tricks. An own
+  goal credits nobody. The scoreboard (hold Tab / View) shows them and
+  comes up at full time with an MVP (goals 100, assists and saves 50,
+  shots 20). This is also the measurement §17 asks for: boost earned from
+  tricks per player per match.
+- **GOAL banner** names the scorer and the assist.
 
 ## 10. Controls (first draft, all rebindable)
 
@@ -439,6 +463,27 @@ own camera, HUD and input device: two joypads, or keyboard plus a joypad.
 
 Controller-first. That's a lot of buttons, so watch for overload in
 playtests. A fallback is an "auto-grind" assist option.
+
+*Built as (usability pass, early Phase 6 menus):* pause is its own action
+(Esc / Menu button) and the scoreboard is Tab / View. They used to be
+Godot's `ui_cancel`, which includes the gamepad's B, so grinding with a
+controller dropped a local match back to the title. Restart is R on the
+keyboard and in the pause menu, no longer on the gamepad's View button,
+so a stray press can't reset a match. The pause menu pauses local games
+(online it holds your input at zero instead) and has Settings and a
+Controls screen that reads the real bindings. **Rebinding**: pick a
+binding there and press a key, mouse button, gamepad button, trigger or
+stick direction; it replaces that action's bindings for that kind of
+device and is saved with the settings. Menus work with a gamepad.
+**Settings** (`user://settings.cfg`): effects, crowd and menu volume;
+camera field of view, distance, height (kept above the look point) and
+swivel speed; ball cam at kickoff; button hints, ball marker, name tags;
+fullscreen (F11), v-sync and an FPS readout. **On-screen help**: button
+hints for the current device in the bottom-left (grind near a rail, flip
+and grab in the air, kick in reach, how to balance, where boost comes
+from) that retire once you've done each a few times; an arrow at the
+screen edge toward the ball when it's out of view; name tags over other
+skaters, with teammates' boost.
 
 ## 11. Camera, art, audio
 
@@ -500,6 +545,19 @@ playtests. A fallback is an "auto-grind" assist option.
   quality ~6 ms. Revisit with a graphics setting for stronger GPUs.
 - Audio comes later: wheel roll by surface, pop/flip/grind sounds, boost
   thrusters, crowd, outdoor city ambience, music.
+  *Built as (usability pass):* every sound is synthesized from noise,
+  oscillators, filters and envelopes in code (`SfxSynth`, recipes in
+  `Sfx`), built on a worker thread at startup (~1 s) with no audio files.
+  Skaters (`SkaterAudio`): wheel roll whose pitch and level follow speed,
+  grind scrape, boost roar, wind for the skater you follow, and one-shots
+  for pops, double jumps, whacks, landings (bigger after long airs), bails,
+  flips and grabs, grind lock-on, kicks, knockdowns and a chime when a
+  combo pays boost (higher for bigger payouts). The ball thumps on hits
+  (louder for harder ones) and bounces. The match (`MatchAudio`): crowd
+  murmur that swells when the ball nears a goal, countdown beeps and go,
+  goal horn and cheer (confirmed goals only online), the full-time
+  whistle. Buses: SFX, Crowd, UI. The body of each impact sits above
+  ~150 Hz so it carries on laptop speakers. No music yet.
 
 ## 12. Technical architecture
 
@@ -662,7 +720,12 @@ docs/              this file
   for a point behind the ball (relative to the goal it's attacking),
   powerslides when facing away, boosts on long straights, jumps for high
   balls and kicks when the ball is in reach. It scores on an empty net in
-  a few seconds.
+  a few seconds. *Roles (usability pass):* with teammates only the one
+  closest to the ball goes for it (humans count, so bots leave you the
+  ball; an attacker keeps it until a teammate is 30% closer). The next
+  holds a support spot 62% of the way back from the ball to its own goal,
+  the third plays goalie just out from the goal mouth. A ball that comes
+  within ~10 m gets cleared. No tricks or boost farming yet.
 
 ## 15. How we'll work & test
 

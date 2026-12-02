@@ -10,13 +10,14 @@ extends Node3D
 ## (MatchEvents). Remote skaters and the ball have their rollback
 ## corrections smoothed out (NetSmoother).
 ##
-## Esc opens the match menu; F2 the network overlay; R (host) a rematch.
+## Esc / Start opens the match menu (the match keeps running); F2 the
+## network overlay; R (host) a rematch.
 
 const SKATER_SCENE := preload("res://src/skater/skater.tscn")
 
 var skaters: Array[Skater] = []
 var _bots := {}  # slot index -> BallChaser (host only)
-var _menu: Control
+var _menu: PauseMenu
 var _net_log: NetLog
 
 @onready var arena: ArenaBuilder = $UrbanLot/Layout
@@ -36,6 +37,7 @@ func _ready() -> void:
 		var s: Skater = SKATER_SCENE.instantiate()
 		s.name = "Skater_%d" % slot.index
 		s.team = slot.team
+		s.display_name = str(slot.name)
 		_skater_root.add_child(s)
 		# Authority before the RollbackSynchronizer sets itself up (deferred).
 		s.set_multiplayer_authority(1)
@@ -68,8 +70,11 @@ func _ready() -> void:
 	var mine := _my_skater()
 	PlayerView.add(self, mine if mine else skaters[0], ball, soccer, false, events)
 	for child in get_children():
-		if child is MatchHud and not Net.is_host():
-			(child as MatchHud).rematch_hint = "Waiting for the host"
+		if child is MatchHud:
+			(child as MatchHud).rematch_hint = "R: rematch    Esc: menu" if Net.is_host() else "Waiting for the host"
+	var audio := MatchAudio.attach(self, soccer, events)
+	if audio:
+		audio.follow(mine if mine else skaters[0])
 	var overlay := NetOverlay.new()
 	overlay.skaters = skaters
 	overlay.smoothers = smoothers
@@ -87,10 +92,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"ui_cancel"):
-		_menu.visible = not _menu.visible
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"reset_skater") and Net.is_host():
+	if event.is_action_pressed(&"reset_skater") and Net.is_host():
 		soccer.request_restart()
 		get_viewport().set_input_as_handled()
 
@@ -108,6 +110,7 @@ func _add_bot(index: int) -> void:
 	bot.skater = skaters[index]
 	bot.ball = ball
 	bot.arena = arena
+	bot.skaters = skaters
 	add_child(bot)
 	_bots[index] = bot
 
@@ -137,6 +140,7 @@ func _slot_to_bot(index: int) -> void:
 	s.input.source = PlayerInput.Source.EXTERNAL
 	(s.get_node(^"RollbackSynchronizer") as RollbackSynchronizer).process_authority()
 	Net.slots[index].peer = 0
+	s.display_name = "%s (bot)" % s.display_name
 	if Net.is_host():
 		events.remote_skaters.erase(s)
 		if not _bots.has(index):
@@ -146,33 +150,15 @@ func _slot_to_bot(index: int) -> void:
 # --- Match menu -----------------------------------------------------------
 
 func _build_menu() -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 20
-	add_child(layer)
-	_menu = PanelContainer.new()
-	_menu.visible = false
-	_menu.set_anchors_preset(Control.PRESET_CENTER)
-	_menu.custom_minimum_size = Vector2(320, 0)
-	layer.add_child(_menu)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override(&"separation", 10)
-	_menu.add_child(box)
-	var title := Label.new()
-	title.text = "Online match"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	_menu_button(box, "Resume", func() -> void: _menu.visible = false)
+	_menu = PauseMenu.new()
+	_menu.name = "PauseMenu"
+	_menu.title = "Online match"
+	_menu.pauses_game = false
+	var mine := _my_skater()
+	if mine:
+		_menu.hold_inputs = [mine.input]
 	if Net.is_host():
-		_menu_button(box, "Rematch (R)", func() -> void:
-			soccer.request_restart()
-			_menu.visible = false)
-		_menu_button(box, "Back to lobby (everyone)", Net.back_to_lobby)
-	_menu_button(box, "Leave", func() -> void: Net.leave(true, "You left the match"))
-	_menu.position = -_menu.get_combined_minimum_size() * 0.5
-
-
-func _menu_button(box: Container, text: String, action: Callable) -> void:
-	var b := Button.new()
-	b.text = text
-	b.pressed.connect(action)
-	box.add_child(b)
+		_menu.add_item("Rematch (R)", soccer.request_restart)
+		_menu.add_item("Back to lobby (everyone)", Net.back_to_lobby)
+	_menu.add_item("Leave", func() -> void: Net.leave(true, "You left the match"))
+	add_child(_menu)

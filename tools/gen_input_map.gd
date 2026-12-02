@@ -33,8 +33,14 @@ var BINDINGS := {
 	"cam_right": [["axis", JOY_AXIS_RIGHT_X, 1]],
 	"cam_up": [["axis", JOY_AXIS_RIGHT_Y, -1]],
 	"cam_down": [["axis", JOY_AXIS_RIGHT_Y, 1]],
+	# Match. Pause is its own action: Godot's ui_cancel includes the
+	# gamepad's B, which is grind.
+	"pause": [["key", KEY_ESCAPE], ["button", JOY_BUTTON_START]],
+	"scoreboard": [["key", KEY_TAB], ["button", JOY_BUTTON_BACK]],
+	# Restart the match (Freeskate: back to the start). Keyboard only, so a
+	# stray gamepad press can't end a match; the pause menu has it too.
+	"reset_skater": [["key", KEY_R]],
 	# Debug
-	"reset_skater": [["key", KEY_R], ["button", JOY_BUTTON_BACK]],
 	"toggle_tuning": [["key", KEY_F1]],
 	"toggle_debug": [["key", KEY_F3]],
 }

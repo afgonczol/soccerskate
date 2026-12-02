@@ -6,9 +6,10 @@ Rocket League-style soccer, but you're a skateboarder on a rocket-powered board.
 Score goals in an outdoor concrete skatepark, earn boost by landing tricks off ramps, and use
 that boost to fly and launch even higher.
 
-Status: **Phase 4 (online)**, plus a first look pass. Play online with friends (host or join
-by address, up to 3v3, bots fill empty slots), or locally: you against a test bot, or two
-players in split-screen. Hit and kick a big floaty ball into goals set into the
+Status: **Phase 4 (online)**, plus a first look pass and a usability pass (sound, menus,
+settings, Freeskate). Play online with friends (host or join by address, up to 3v3, bots
+fill empty slots), or locally: 1v1 to 3v3 against bots, with a friend in split-screen
+(versus or on your team), or Freeskate to practice tricks with no clock. Hit and kick a big floaty ball into goals set into the
 end walls, bump and knock each other down, 5-minute clock with golden-goal overtime. A skater rides the Urban
 Lot, a concrete bowl sunk into a city block with bleachers, big screens and team-colored
 graffiti: carve and powerslide, ride up the bowl walls and launch off the coping, hit kickers
@@ -21,8 +22,9 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design, roadmap and technical plan.
 ## Running it
 
 1. Install [Godot 4.7.2](https://godotengine.org/download) (standard build, not .NET).
-2. Open `project.godot` in Godot and press **F5**. The menu offers local play, hosting and
-   joining.
+2. Open `project.godot` in Godot and press **F5**. The title menu has **Play** (local match
+   or Freeskate), **Online** (host or join), **Settings** and **Controls**. Menus work with a
+   mouse, the keyboard or a gamepad.
 
 Or from a terminal (`godot --path .` opens the menu; this skips straight to a local match):
 
@@ -64,14 +66,42 @@ and packet loss to see how it plays on a worse connection.
 | Kick (stick aims; mid-combo it's a Ball Touch) | LB | Left mouse |
 | Ball cam on/off | R3 | C |
 | Look around | Right stick | — |
-| Restart the match (online: host only) | Back | R |
+| Scoreboard (hold; Freeskate: trick list) | View | Tab |
+| Pause menu (local: pauses; online: leave, rematch, back to lobby) | Menu | Esc |
+| Restart the match (online: host only; Freeskate: back to the start) | pause menu | R |
 | Split-screen 2 players on/off (local) | — | F4 |
-| Menu (local: back to the title; online: leave, rematch, back to lobby) | — | Esc |
+| Fullscreen | — | F11 |
 | Network overlay (online: ping, loss, rollbacks, corrections) | — | F2 |
 | Tuning panel / debug readout (hidden at start) | — | F1 / F3 |
 
+The in-game **Controls** screen lists the same bindings, read from the input map. Click a
+binding (or pick it with A) and press a new key or button to change it; **Default controls**
+puts them all back.
+
 Split-screen: with two joypads each player gets one; otherwise player 1 uses the keyboard
-and mouse and player 2 the first joypad. Without split-screen, player 2 is the test bot.
+and mouse and player 2 the first joypad. Without split-screen, player 2's skater is a bot.
+In 2v2 and 3v3 the bots share the field: the one closest to the ball goes for it, the
+others hold support and goalie spots between the ball and their goal.
+
+### Help on screen
+
+New players get button hints in the bottom-left corner (hold grind near a rail, flip and
+grab in the air, kick when the ball is in reach, how to balance), which retire once you've
+done each a few times. An arrow at the screen edge points to the ball when it's out of
+view, name tags float over the other skaters (teammates also show their boost), and the
+scoreboard has goals, assists, saves and shots plus each player's combos, best combo and
+boost earned from tricks; it comes up at full time with the MVP. All of these can be
+turned off in **Settings**, along with volumes (effects, crowd, menus), the camera (field
+of view, distance, height, swivel speed, ball cam at kickoff), fullscreen and v-sync.
+Settings are saved to `user://settings.cfg`.
+
+### Sound
+
+Every sound is synthesized in code at startup (`src/audio/`): wheels that follow your speed,
+grind scrapes, boost thrusters, pops, landings and bails, flips, kicks and board whacks,
+ball hits and bounces, a chime when a combo pays out, the crowd (louder near the goals),
+countdown beeps, the goal horn and the full-time whistle. A recorded sound can replace any
+recipe in `Sfx` without touching the code that plays it.
 
 Let go of the stick in the air and the board auto-aligns to where you'll land. Landing
 tilted more than 40° or sideways more than 45°, mid-flip, or while still grabbing is a bail:
@@ -108,10 +138,12 @@ goals. `TEAM_SIZE=1` makes it a 1v1, which scores more often. CI runs a short ve
 
 ```
 addons/        netfox (rollback netcode), netfox.extras, gut (tests)
-src/core/      PlayerInput, kinematic collide-and-slide
+src/core/      PlayerInput, kinematic collide-and-slide, Settings (autoload)
+src/audio/     synthesized sound effects (Sfx, SfxSynth), skater and match sound
 src/ball/      Ball (custom rollback physics), BallTuning, ball look
-src/match/     SoccerMatch (kickoff, clock, goals, overtime), Contacts (hits, kicks, bumps)
-src/ai/        BallChaser test bot
+src/match/     SoccerMatch (kickoff, clock, goals, overtime, Freeskate), Contacts (hits, kicks,
+               bumps), MatchStats (goals, assists, saves, shots, combos), LocalSetup
+src/ai/        BallChaser bot (attacker, support and goalie roles)
 src/skater/    Skater node, movement rules (SkaterMotor), SkaterTuning resource;
                tricks/: TrickDef, TrickBook, TrickSystem, ComboRules
 src/arena/     procedural arena (ArenaBuilder), ramp pieces, grind rails and ledges,
@@ -119,7 +151,8 @@ src/arena/     procedural arena (ArenaBuilder), ramp pieces, grind rails and led
                materials/ (shaders, noise), scenery/ (city block, graffiti)
 src/net/       online session and lobby, online match, lag simulator, net logging, sync spike
 src/presentation/  chase camera, skater rider and board, boost effects, team palette
-src/ui/        boost gauge, combo display, scoreboard, live tuning panel, debug readout
+src/ui/        menus (title, pause, settings, controls), boost gauge, combo display, score and
+               scoreboard, name tags and ball marker, button hints, tuning panel, debug readout
 data/tuning/   tuning resources
 data/tricks/   one .tres per trick, plus trick_book.tres listing them
 tests/         GUT tests: unit/, arena/, sim/ (headless simulation)
