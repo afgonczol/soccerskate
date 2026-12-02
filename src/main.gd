@@ -73,7 +73,7 @@ func _build_line_up() -> void:
 			used_p2 = true
 		else:
 			s = SKATER_SCENE.instantiate()
-			s.name = "P%d" % (i + 1)
+			s.name = "Skater_%d" % i
 			s.team = slot.team
 			last.add_sibling(s)
 			last = s
@@ -81,6 +81,8 @@ func _build_line_up() -> void:
 			_p2_slot = i
 		if slot.human == 1:
 			s.display_name = LocalSetup.player_name()
+		elif slot.human == 2:
+			s.display_name = "Player 2"
 		else:
 			bots += 1
 			s.display_name = "Bot %d" % bots
