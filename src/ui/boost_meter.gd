@@ -33,7 +33,10 @@ func _process(delta: float) -> void:
 
 func _draw_gauge() -> void:
 	var vp := _gauge.get_viewport_rect().size
-	var c := vp - margin - Vector2(radius, radius) - _gauge.global_position
+	# Smaller in the short split-screen views, like the scoreboard.
+	var k := clampf(vp.y / 900.0, 0.75, 1.0)
+	var radius := self.radius * k
+	var c := vp - margin * k - Vector2(radius, radius) - _gauge.global_position
 	var ring := radius * 0.16
 	var start := PI * 0.5 + 0.35
 	var sweep := TAU - 0.7
@@ -57,12 +60,12 @@ func _draw_gauge() -> void:
 
 	var font := ThemeDB.fallback_font
 	var text := str(int(roundf(_shown)))
-	var size := 54
+	var size := int(54 * k)
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var pos := c + Vector2(-w * 0.5, size * 0.3)
 	_gauge.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, Color(0, 0, 0, 0.6))
 	_gauge.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color.WHITE)
 	var label := "BOOST"
-	var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	_gauge.draw_string(font, c + Vector2(-lw * 0.5, size * 0.3 + 22), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15,
+	var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * k)).x
+	_gauge.draw_string(font, c + Vector2(-lw * 0.5, size * 0.3 + 22 * k), label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * k),
 			Color(1, 1, 1, 0.7))
